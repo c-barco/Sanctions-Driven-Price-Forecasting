@@ -219,19 +219,14 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Data
-data/raw/*
-data/interim/*
-data/processed/*
+# Data (Medallion layout).  bronze/silver/gold are rebuilt by the documented
+# commands (see README); data/manual/ is hand-curated and tracked; data/staging/
+# holds generated files awaiting human review.  results/ is tracked: it is the
+# published copy of the gold evaluation outputs.
 data/bronze/*
 data/silver/*
 data/gold/*
-!data/raw/.gitkeep
-!data/interim/.gitkeep
-!data/processed/.gitkeep
 !data/bronze/.gitkeep
 !data/silver/.gitkeep
 !data/gold/.gitkeep
-
-# Generated files awaiting human review (e.g. EU calendar candidates)
 data/staging/
