@@ -499,7 +499,29 @@ def _unavailable_metric_rows(data: pd.DataFrame, specs: dict[str, ModelSpec], ho
     return pd.DataFrame(rows)
 
 
-def _leakage_summary(predictions: pd.DataFrame, check: str, tolerance: float) -> pd.DataFrame:
+def shuffle_check_tolerance(majority_rate: pd.Series | float, n_oos: pd.Series | int,
+                            horizon: pd.Series | int, z: float = 3.0) -> pd.Series | float:
+    """Sampling-calibrated tolerance for a shuffled-data directional accuracy.
+
+    Under a shuffle, accuracy should not beat the majority rate beyond chance.
+    Overlapping ``h``-session targets carry about ``n / h`` independent
+    outcomes, so the binomial standard error uses that effective sample size.
+    """
+    effective_n = np.maximum(np.asarray(n_oos, dtype=float) / np.maximum(np.asarray(horizon, dtype=float), 1.0), 1.0)
+    p = np.asarray(majority_rate, dtype=float)
+    tolerance = z * np.sqrt(p * (1 - p) / effective_n)
+    if isinstance(majority_rate, pd.Series):
+        return pd.Series(tolerance, index=majority_rate.index)
+    return float(tolerance)
+
+
+def _leakage_summary(predictions: pd.DataFrame, check: str, tolerance: float | None,
+                     z: float = 3.0) -> pd.DataFrame:
+    """Shuffle sanity checks: shuffled labels/features must not beat chance.
+
+    These detect gross pipeline errors (e.g. a target column leaking into the
+    features); they cannot prove the absence of subtle look-ahead.
+    """
     metrics = summarize_metrics(predictions, bootstrap_reps=0)
     if metrics.empty:
         return metrics
@@ -507,10 +529,16 @@ def _leakage_summary(predictions: pd.DataFrame, check: str, tolerance: float) ->
         check=check,
         excess_over_majority=metrics["directional_accuracy"] - metrics["majority_class_rate"],
     )
-    metrics["passes"] = metrics["excess_over_majority"].le(tolerance)
+    if tolerance is None:
+        metrics["tolerance"] = shuffle_check_tolerance(
+            metrics["majority_class_rate"], metrics["n_oos"], metrics["horizon"], z
+        )
+    else:
+        metrics["tolerance"] = float(tolerance)
+    metrics["passes"] = metrics["excess_over_majority"].le(metrics["tolerance"])
     return metrics[[
         "check", "asset", "horizon", "model", "split", "n_oos", "directional_accuracy",
-        "majority_class_rate", "excess_over_majority", "passes",
+        "majority_class_rate", "excess_over_majority", "tolerance", "passes",
     ]]
 
 
@@ -531,12 +559,15 @@ def run_walk_forward(panel: pd.DataFrame, horizons: Iterable[int] = (1, 5),
                      initial_train: int = 504, test_step: int = 21, embargo: int = 5,
                      final_holdout: int = 63, include_final: bool = False,
                      bootstrap_reps: int = 500, bootstrap_block_size: int = 5,
-                     random_state: int = 42, leakage_tolerance: float = 0.10,
+                     random_state: int = 42, leakage_tolerance: float | None = None,
+                     leakage_z: float = 3.0,
                      ) -> EvaluationResult:
     """Evaluate the active GDELT V2Tone and sanctions suite on common folds.
 
     The final hold-out is not evaluated until ``include_final`` is true.  The
     combined M3 ablation uses both GDELT V2Tone and sanctions predictors.
+    Shuffle sanity checks use a sampling-calibrated tolerance (``leakage_z``
+    standard errors) unless a fixed ``leakage_tolerance`` is supplied.
     """
     data = prepare_evaluation_panel(panel)
     horizons = tuple(int(value) for value in horizons if f"fwd{int(value)}" in data.columns)
@@ -561,8 +592,8 @@ def run_walk_forward(panel: pd.DataFrame, horizons: Iterable[int] = (1, 5),
         data, splits, specs, horizons, random_state + 20_001, shuffle_features=True, models=leakage_models
     )
     parts = [
-        _leakage_summary(shuffled_labels, "shuffled_label", leakage_tolerance),
-        _leakage_summary(shuffled_features, "shuffled_feature", leakage_tolerance),
+        _leakage_summary(shuffled_labels, "shuffled_label", leakage_tolerance, leakage_z),
+        _leakage_summary(shuffled_features, "shuffled_feature", leakage_tolerance, leakage_z),
     ]
     nonempty = [part for part in parts if not part.empty]
     leakage = pd.concat(nonempty, ignore_index=True) if nonempty else pd.DataFrame()

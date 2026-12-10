@@ -212,3 +212,13 @@ def test_event_study_uses_included_events_and_splits_direction():
     assert set(cars["direction"]) == {"tightening"}
     assert set(cars["window"]) == {"[0,1]", "[0,5]", "[-5,-1]"}
     assert cars.loc[cars["window"] == "[0,1]", "car"].item() > 0.05
+
+
+def test_shuffle_check_tolerance_scales_with_sample_size_and_overlap():
+    """Regression (m-08): a fixed 0.10 tolerance was too loose for large h=1
+    samples and too tight for overlapping h=5 targets."""
+    h1 = ev.shuffle_check_tolerance(0.5, 480, 1)
+    h5 = ev.shuffle_check_tolerance(0.5, 480, 5)
+    assert h1 == pytest.approx(3 * 0.5 / np.sqrt(480))
+    assert h5 == pytest.approx(3 * 0.5 / np.sqrt(96))
+    assert h1 < 0.10 < h5
