@@ -288,3 +288,52 @@ def test_masked_news_panel_runs_through_walk_forward_evaluation():
                                        final_holdout=20, bootstrap_reps=5, random_state=1)
     assert not result.metrics.empty
     assert set(result.metrics.loc[result.metrics["status"] == "ok", "model"]) >= {"B0", "B1"}
+
+
+def test_event_study_uses_own_calendar_constant_mean_and_clean_estimation_sample(monkeypatch):
+    """Regressions M-03/M-04/M-12: commodities use a constant mean, an asset
+    holiday does not drop the next event, and other events' windows are kept
+    out of the estimation sample."""
+    dates = pd.bdate_range("2021-01-01", periods=320)
+    rng = np.random.default_rng(3)
+    market = rng.normal(0.0003, 0.01, len(dates))
+    prices = pd.DataFrame({
+        "SPY": 100 * np.cumprod(1 + market),
+        "LMT": 100 * np.cumprod(1 + 0.9 * market + rng.normal(0, 0.002, len(dates))),
+        "BRENT": 100 * np.cumprod(1 + rng.normal(0, 0.02, len(dates))),
+    }, index=dates)
+    holiday = dates[279]
+    prices.loc[holiday, "LMT"] = np.nan          # LMT closed, SPY open
+    event_day = dates[280]                        # first LMT session after its holiday
+    nearby = dates[250]                           # another event inside the estimation range
+    aligned = pd.DataFrame([
+        {"event_id": "E1", "asset": "LMT", "event_day": event_day},
+        {"event_id": "E2", "asset": "LMT", "event_day": nearby},
+        {"event_id": "E1", "asset": "BRENT", "event_day": event_day},
+    ])
+
+    cars = es.run_event_study(aligned, prices)
+
+    lmt = cars[(cars.asset == "LMT") & (cars.event_id == "E1")]
+    assert not lmt.empty and lmt["car"].notna().all()      # not dropped after the holiday
+    assert (lmt["benchmark"] == "SPY").all()
+    brent = cars[cars.asset == "BRENT"]
+    assert (brent["benchmark"] == "constant_mean").all() and (brent["beta"] == 0.0).all()
+    # With a 100-session lookback, E2's 7-session reaction window (-1..+5)
+    # lies inside E1's estimation range and must be removed from it.
+    monkeypatch.setattr(es, "ESTIMATION_LOOKBACK", 100)
+    narrow = es.run_event_study(aligned, prices, min_obs=60)
+    e1 = narrow[(narrow.asset == "LMT") & (narrow.event_id == "E1")]
+    assert e1["n_estimation"].iloc[0] == 100 - 7
+
+
+def test_cluster_robust_t_stat_merges_overlapping_event_windows():
+    cars = pd.DataFrame({
+        "asset": "LMT", "direction": "tightening", "window": "[0,5]",
+        "event_day": pd.to_datetime(["2022-01-03", "2022-01-04", "2022-02-01", "2022-03-01"]),
+        "event_position": [10, 11, 30, 50],
+        "car": [0.01, 0.012, -0.002, 0.004],
+    })
+    summary = es.summarize_cars(cars)
+    assert summary.loc[0, "n"] == 4
+    assert summary.loc[0, "n_clusters"] == 3

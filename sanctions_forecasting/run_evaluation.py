@@ -26,9 +26,8 @@ import evaluate
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--panel", type=Path, default=config.GOLD_FEATURES / "market_news_sanctions_panel.csv")
-    parser.add_argument("--prices", type=Path, default=config.SILVER_PRICES)
-    parser.add_argument("--events", type=Path, default=config.SILVER_SANCTIONS / "sanctions_events.csv")
-    parser.add_argument("--aligned-events", type=Path, default=config.SILVER_SANCTIONS / "events_aligned.csv")
+    parser.add_argument("--event-study", type=Path, default=config.GOLD_EVENT_STUDY / "event_study_summary.csv",
+                        help="gold event-study summary written by run_pipeline.py, exported unchanged")
     parser.add_argument("--output-dir", type=Path, default=config.ROOT / "results")
     parser.add_argument("--initial-train", type=int, default=504, help="initial expanding training window in dates")
     parser.add_argument("--test-step", type=int, default=21, help="OOS dates evaluated per walk-forward fold")
@@ -73,14 +72,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     significance.to_csv(output / "significance.csv", index=False)
 
-    if args.prices.exists() and args.events.exists() and args.aligned_events.exists():
-        prices = pd.read_csv(args.prices)
-        events = pd.read_csv(args.events)
-        aligned = pd.read_csv(args.aligned_events)
-        cars = evaluate.market_model_event_study(prices, events, aligned)
-        event_summary = evaluate.summarize_event_study(cars)
+    # The event study has one implementation (src/event_study.py, run by
+    # run_pipeline.py into gold); results/ only publishes its summary.
+    if args.event_study.exists():
+        event_summary = pd.read_csv(args.event_study)
     else:
-        log.warning("Skipping event study because one or more saved inputs are missing.")
+        log.warning("Event-study summary not found at %s; run run_pipeline.py first.", args.event_study)
         event_summary = pd.DataFrame()
     event_summary.to_csv(output / "event_study.csv", index=False)
 

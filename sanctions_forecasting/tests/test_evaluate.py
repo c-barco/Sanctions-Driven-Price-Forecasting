@@ -220,34 +220,6 @@ def test_fold_local_news_surprises_do_not_change_when_future_news_changes():
     pd.testing.assert_frame_equal(base.loc[:39, columns], changed.loc[:39, columns])
 
 
-def test_event_study_uses_included_events_and_splits_direction():
-    rng = np.random.default_rng(5)
-    dates = pd.bdate_range("2020-01-01", periods=180)
-    market = rng.normal(0.0003, 0.01, len(dates))
-    asset = 0.0002 + 0.9 * market + rng.normal(0, 0.001, len(dates))
-    event_day = dates[130]
-    asset[130:132] += 0.04
-    prices = pd.DataFrame({
-        "LMT": 100 * np.cumprod(1 + asset),
-        "SPY": 100 * np.cumprod(1 + market),
-    }, index=dates)
-    events = pd.DataFrame([
-        {"event_id": "INCLUDED", "include": 1, "tightening": True, "easing": False},
-        {"event_id": "EXCLUDED", "include": 0, "tightening": False, "easing": True},
-    ])
-    aligned = pd.DataFrame([
-        {"event_id": "INCLUDED", "asset": "LMT", "event_day": event_day},
-        {"event_id": "EXCLUDED", "asset": "LMT", "event_day": dates[135]},
-    ])
-
-    cars = ev.market_model_event_study(prices, events, aligned)
-
-    assert set(cars["event_id"]) == {"INCLUDED"}
-    assert set(cars["direction"]) == {"tightening"}
-    assert set(cars["window"]) == {"[0,1]", "[0,5]", "[-5,-1]"}
-    assert cars.loc[cars["window"] == "[0,1]", "car"].item() > 0.05
-
-
 def test_shuffle_check_tolerance_scales_with_sample_size_and_overlap():
     """Regression (m-08): a fixed 0.10 tolerance was too loose for large h=1
     samples and too tight for overlapping h=5 targets."""

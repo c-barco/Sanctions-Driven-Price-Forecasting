@@ -1,12 +1,22 @@
 """Event study: how did each asset move around each sanctions event?
 
 For every (event, asset):
-  1. Fit a 'normal return' model on an estimation window well before the event
+  1. Fit a 'normal return' model on an estimation sample well before the event
      (market model: asset return = alpha + beta * benchmark return; commodities
-     use a constant-mean model because they have no natural benchmark).
+     use a constant-mean model because they have no natural benchmark: their
+     ``benchmark`` is left empty in ``config/config.yaml``).
   2. Abnormal return = actual return - normal return.
   3. CAR (cumulative abnormal return) = sum of abnormal returns over a window,
      e.g. (0, 1) = event day and the next day.
+
+Returns are computed on each asset's own trading calendar, and the benchmark
+return is measured over the same interval (the benchmark's last close on or
+before each asset session), so exchange holidays never drop an event.
+
+Sanctions releases cluster in time.  The estimation sample therefore skips
+sessions inside any other event's CAR windows, and :func:`summarize_cars`
+reports a cluster-robust t-statistic in which events with overlapping windows
+form one cluster.
 
 The sign of the average CAR answers 'good or bad, for which asset'.
 """
@@ -14,36 +24,75 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 import config
 
 
-def benchmark_for(asset: str):
+#: Sessions searched backwards for a clean estimation sample.
+ESTIMATION_LOOKBACK = 250
+
+
+def benchmark_for(asset: str) -> str | None:
+    """Configured benchmark, or ``None`` for a constant-mean (commodity) model.
+
+    An asset listed in config with an empty ``benchmark`` deliberately has no
+    market model; only assets missing from the config fall back to SPY.
+    """
     return config.BENCHMARK_FOR.get(asset, config.BENCHMARK_FOR["default"])
+
+
+def asset_returns(prices: pd.DataFrame, asset: str) -> pd.Series:
+    """Simple returns on the asset's own trading calendar."""
+    return prices[asset].dropna().pct_change(fill_method=None).dropna()
+
+
+def benchmark_returns(prices: pd.DataFrame, benchmark: str, sessions: pd.DatetimeIndex) -> pd.Series:
+    """Benchmark returns over the same intervals as the asset's sessions."""
+    closes = prices[benchmark].dropna().sort_index()
+    on_sessions = closes.reindex(closes.index.union(sessions)).ffill().reindex(sessions)
+    return on_sessions.pct_change(fill_method=None)
+
+
+def _event_window_span(windows) -> tuple[int, int]:
+    return min(a for a, _ in windows), max(b for _, b in windows)
 
 
 def run_event_study(aligned: pd.DataFrame, prices: pd.DataFrame, windows=None, est=None,
                     min_obs: int | None = None) -> pd.DataFrame:
-    """CAR for every (event, asset, window). `aligned` comes from events.align_events()."""
+    """CAR for every (event, asset, window). ``aligned`` comes from events.align_events()."""
     windows = windows or config.CAR_WINDOWS
     est = est or config.EST_WINDOW
     min_obs = min_obs or config.MIN_EST_OBS
-    rets = prices.pct_change()
+    estimation_length = est[1] - est[0]
+    span_lo, span_hi = _event_window_span(windows)
     out = []
 
     for asset, grp in aligned.groupby("asset"):
-        s = rets[asset].dropna()
+        if asset not in prices:
+            continue
+        s = asset_returns(prices, asset)
         bench_name = benchmark_for(asset)
-        b = rets[bench_name].reindex(s.index) if bench_name and bench_name in rets else None
+        b = benchmark_returns(prices, bench_name, s.index) if bench_name and bench_name in prices else None
+
+        # Positions of every event session of this asset, used to keep other
+        # events' reaction windows out of each estimation sample.
+        event_positions = sorted({s.index.get_loc(day) for day in grp["event_day"].dropna() if day in s.index})
+        contaminated = np.zeros(len(s), dtype=bool)
+        for position in event_positions:
+            contaminated[max(position + span_lo, 0):position + span_hi + 1] = True
 
         for r in grp.itertuples():
             if pd.isna(r.event_day) or r.event_day not in s.index:
                 continue
             i = s.index.get_loc(r.event_day)
-            lo, hi = max(i + est[0], 0), i + est[1]
-            y = s.iloc[lo:hi]
+            # The most recent `estimation_length` clean sessions that end at
+            # i + est[1], searching back at most ESTIMATION_LOOKBACK sessions.
+            candidates = np.arange(max(i + est[1] - ESTIMATION_LOOKBACK, 0), max(i + est[1], 0))
+            candidates = candidates[~contaminated[candidates]][-estimation_length:]
+            y = s.iloc[candidates]
             if b is not None:
-                x = b.iloc[lo:hi]
+                x = b.iloc[candidates]
                 mask = x.notna() & y.notna()
                 if mask.sum() < min_obs:
                     continue
@@ -63,8 +112,11 @@ def run_event_study(aligned: pd.DataFrame, prices: pd.DataFrame, windows=None, e
                     ab = w - (alpha + beta * bw)
                     car = float(ab.sum()) if np.all(np.isfinite(ab)) else np.nan
                 out.append({"event_id": r.event_id, "asset": asset, "event_day": r.event_day,
-                            "window": f"[{a_},{b_}]", "car": car, "beta": beta, "alpha": alpha})
-    return pd.DataFrame(out, columns=["event_id", "asset", "event_day", "window", "car", "beta", "alpha"])
+                            "event_position": int(i), "benchmark": bench_name or "constant_mean",
+                            "window": f"[{a_},{b_}]", "car": car, "beta": beta, "alpha": alpha,
+                            "n_estimation": int(len(y))})
+    return pd.DataFrame(out, columns=["event_id", "asset", "event_day", "event_position", "benchmark",
+                                      "window", "car", "beta", "alpha", "n_estimation"])
 
 
 def attach_event_info(cars: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
@@ -72,11 +124,44 @@ def attach_event_info(cars: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
     return cars.merge(events[cols], on="event_id", how="left")
 
 
+def _window_bounds(window: str) -> tuple[int, int]:
+    left, right = window.strip("[]").split(",")
+    return int(left), int(right)
+
+
+def overlap_clusters(positions: pd.Series, window: str) -> pd.Series:
+    """Label events whose CAR windows share a session with the same cluster id."""
+    left, right = _window_bounds(window)
+    width = right - left
+    order = positions.sort_values()
+    cluster, labels, last = -1, {}, None
+    for index, position in order.items():
+        if last is None or position - last > width:
+            cluster += 1
+        labels[index] = cluster
+        last = position
+    return pd.Series(labels).reindex(positions.index)
+
+
+def _clustered_t(group: pd.DataFrame) -> tuple[int, float, float]:
+    if "event_position" not in group or group["event_position"].isna().all():
+        return len(group), np.nan, np.nan
+    clusters = overlap_clusters(group["event_position"], str(group["window"].iloc[0]))
+    means = group["car"].groupby(clusters).mean()
+    n = len(means)
+    if n < 2 or means.std(ddof=1) == 0:
+        return n, np.nan, np.nan
+    t_stat = float(means.mean() / (means.std(ddof=1) / np.sqrt(n)))
+    return n, t_stat, float(2 * stats.t.sf(abs(t_stat), df=n - 1))
+
+
 def summarize_cars(cars: pd.DataFrame, by=("asset", "direction", "window")) -> pd.DataFrame:
-    """Average CAR with a simple cross-event t-statistic.
+    """Average CAR with a naive and a cluster-robust cross-event t-statistic.
 
     Events falling on the same trading day give identical CARs, so they are
-    counted once (otherwise the sample size is overstated).
+    counted once.  ``t_stat`` treats the remaining events as independent;
+    ``t_stat_clustered`` first averages events whose CAR windows overlap
+    (``n_clusters`` clusters), which is the statistic to use for inference.
     """
     d = cars.dropna(subset=["car"]).copy()
     d = d.drop_duplicates(subset=[c for c in ("asset", "event_day", "direction", "window", "sector") if c in d.columns])
@@ -84,8 +169,13 @@ def summarize_cars(cars: pd.DataFrame, by=("asset", "direction", "window")) -> p
     out = g.agg(n="count", mean_car="mean", median_car="median", std_car="std").reset_index()
     out["pct_positive"] = g.apply(lambda x: (x > 0).mean()).values
     out["t_stat"] = out["mean_car"] / (out["std_car"] / np.sqrt(out["n"]))
+    clustered = [_clustered_t(group) for _, group in d.groupby(list(by))]
+    out["n_clusters"] = [item[0] for item in clustered]
+    out["t_stat_clustered"] = [item[1] for item in clustered]
+    out["p_value_clustered"] = [item[2] for item in clustered]
     out["mean_car_pct"] = (100 * out["mean_car"]).round(3)
-    return out.round({"median_car": 5, "std_car": 5, "pct_positive": 3, "t_stat": 2})
+    return out.round({"median_car": 5, "std_car": 5, "pct_positive": 3, "t_stat": 2,
+                      "t_stat_clustered": 2, "p_value_clustered": 4})
 
 
 def explode_sectors(cars: pd.DataFrame) -> pd.DataFrame:
