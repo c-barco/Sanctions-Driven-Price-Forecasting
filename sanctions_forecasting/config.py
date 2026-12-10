@@ -39,12 +39,13 @@ DATA_BRONZE = DATA / "bronze"       # immutable/source-shaped inputs
 DATA_SILVER = DATA / "silver"       # validated, standardised datasets
 DATA_GOLD = DATA / "gold"           # model-ready and presentation datasets
 DATA_MANUAL = DATA / "manual"       # curated source inputs (EU calendar)
+DATA_STAGING = DATA / "staging"     # generated files awaiting human review (gitignored)
 
 BRONZE_PRICES = DATA_BRONZE / "prices" / "yahoo_adjusted_close.csv"
 BRONZE_NEWS = DATA_BRONZE / "news" / "gdelt"
 MANUAL_NEWS = DATA_MANUAL / "Data_news.parquet"
 EU_CALENDAR = DATA_MANUAL / "eu_events_manual.csv"
-EU_CALENDAR_CANDIDATES = DATA_MANUAL / "eu_events_candidates.csv"
+EU_CALENDAR_CANDIDATES = DATA_STAGING / "eu_events_candidates.csv"
 BRONZE_WEB = DATA_BRONZE / "web"
 SILVER_PRICES = DATA_SILVER / "prices" / "prices_clean.csv"
 SILVER_RETURNS = DATA_SILVER / "prices" / "returns.csv"

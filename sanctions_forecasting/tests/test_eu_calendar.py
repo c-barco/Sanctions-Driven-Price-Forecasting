@@ -266,3 +266,37 @@ def test_write_csv_atomic_removes_temporary_file_after_success(tmp_path):
     assert output.exists()
     assert not (tmp_path / ".candidates.tmp.csv").exists()
     assert pd.read_csv(output)["value"].tolist() == [1]
+
+
+def test_discovery_defaults_to_staging_and_refuses_to_overwrite_reviews(tmp_path, monkeypatch):
+    """Regression (M-10): the default run replaced human-reviewed rows in data/manual."""
+    import config
+
+    assert config.EU_CALENDAR_CANDIDATES.parent == config.DATA_STAGING
+    output = tmp_path / "candidates.csv"
+    monkeypatch.setattr(
+        updater.sanctions_eu, "discover_council_sanctions",
+        lambda *args, **kwargs: pd.DataFrame([discovered_row(source_url="https://example.test/a")]),
+    )
+    updater.main(["--output", str(output)])
+    reviewed = pd.read_csv(output)
+    reviewed["reviewer_comment"] = "keep me"
+    reviewed.to_csv(output, index=False)
+
+    with pytest.raises(SystemExit, match="already exists"):
+        updater.main(["--output", str(output)])
+    updater.main(["--output", str(output), "--append"])
+    assert pd.read_csv(output)["reviewer_comment"].tolist() == ["keep me"]
+    updater.main(["--output", str(output), "--force"])
+    assert "reviewer_comment" not in pd.read_csv(output).columns
+
+
+def test_merge_fails_loudly_when_reviewed_rows_are_not_marked_approved(tmp_path):
+    """Regression (M-02): 122 rows with review_status='reviewed' merged 0 rows silently."""
+    reviewed = approved_candidates(discovered_row(source_url="https://example.test/new"))
+    reviewed["review_status"] = "reviewed"
+    reviewed_path = tmp_path / "reviewed.csv"
+    reviewed.to_csv(reviewed_path, index=False)
+
+    with pytest.raises(ValueError, match="approved"):
+        updater.merge_reviewed_candidates(reviewed_path, tmp_path / "manual.csv")

@@ -12,8 +12,11 @@ From the repository root:
     python sanctions_forecasting/update_eu_calendar.py --merge-reviewed data/manual/eu_events_candidates_reviewed.csv
 
 Discovery crawls the official Council sanctions-topic listing, caches the HTML
-under ``data/bronze/web/eu/listing/``, and writes review candidates only. It
-never overwrites ``eu_events_manual.csv``. A reviewer must mark rows
+under ``data/bronze/web/eu/listing/``, and writes review candidates only, by
+default to the gitignored staging file ``data/staging/eu_events_candidates.csv``.
+It refuses to overwrite an existing candidate file unless ``--append`` (keep
+existing review decisions) or ``--force`` is given, and it never overwrites
+``eu_events_manual.csv``. A reviewer must mark rows
 ``approved`` and explicitly run ``--merge-reviewed`` to update the curated
 calendar used by the research pipeline.
 """
@@ -91,7 +94,9 @@ def append_candidates(candidates: pd.DataFrame, path: str | Path) -> pd.DataFram
         raise ValueError(
             f"Cannot append to {path}: it is missing candidate columns: {', '.join(missing)}"
         )
-    existing = existing.reindex(columns=CANDIDATE_COLUMNS).copy()
+    # Keep any extra reviewer columns (e.g. annotations) after the standard ones.
+    extra = [column for column in existing.columns if column not in CANDIDATE_COLUMNS]
+    existing = existing.reindex(columns=[*CANDIDATE_COLUMNS, *extra]).copy()
     existing["date"] = pd.to_datetime(existing["date"], errors="coerce")
     parts = [frame for frame in (existing, incoming) if not frame.empty]
     combined = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=CANDIDATE_COLUMNS)
@@ -114,8 +119,17 @@ def merge_reviewed_candidates(reviewed_path: str | Path, manual_path: str | Path
     missing = sorted(required - set(reviewed.columns))
     if missing:
         raise ValueError(f"Reviewed candidate file is missing columns: {', '.join(missing)}")
-    approved = reviewed.loc[reviewed["review_status"].astype(str).str.strip().str.lower().eq(APPROVED)].copy()
+    status = reviewed["review_status"].astype("string").fillna("").str.strip().str.lower()
+    approved = reviewed.loc[status.eq(APPROVED)].copy()
     if approved.empty:
+        other = sorted(set(status) - {"", NEEDS_REVIEW})
+        if other:
+            # A silent "merged 0 rows" hid a reviewed calendar whose status
+            # vocabulary did not match; make the mismatch explicit instead.
+            raise ValueError(
+                f"{reviewed_path} has no rows with review_status='{APPROVED}', but has "
+                f"status value(s) {other}. Mark the rows to merge as '{APPROVED}'."
+            )
         return sanctions_eu.load_manual(manual_path), 0
     approved["date"] = pd.to_datetime(approved["date"], errors="coerce")
     approved["source_url"] = approved["source_url"].astype("string").fillna("").str.strip()
@@ -183,6 +197,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="force the programme for a saved official Russia/Belarus timeline")
     parser.add_argument("--append", action="store_true",
                         help="add candidates to an existing output without overwriting its review decisions")
+    parser.add_argument("--force", action="store_true",
+                        help="replace an existing candidate file (its review decisions are lost)")
     parser.add_argument("--merge-reviewed", type=Path, metavar="CSV",
                         help="merge only rows marked approved from a reviewed candidate CSV")
     parser.add_argument("--manual-output", type=Path, default=config.EU_CALENDAR,
@@ -195,8 +211,8 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     log = logging.getLogger("eu-calendar")
     if args.merge_reviewed:
-        if args.append:
-            raise SystemExit("--append only applies when generating review candidates, not --merge-reviewed.")
+        if args.append or args.force:
+            raise SystemExit("--append/--force only apply when generating review candidates, not --merge-reviewed.")
         _, added = merge_reviewed_candidates(args.merge_reviewed, args.manual_output)
         log.info("Merged %d approved EU calendar row(s) into %s", added, args.manual_output)
         return 0
@@ -225,6 +241,11 @@ def main(argv: list[str] | None = None) -> int:
     candidates = to_candidates(discovered)
     if args.append:
         candidates = append_candidates(candidates, args.output)
+    elif args.output.exists() and not args.force:
+        raise SystemExit(
+            f"{args.output} already exists and may contain review decisions. "
+            "Use --append to add new candidates, or --force to replace it."
+        )
     write_csv_atomic(candidates, args.output)
     log.info("Wrote %d EU sanctions candidate(s) to %s", len(candidates), args.output)
     log.info("Review rows, set review_status=approved where appropriate, then use --merge-reviewed.")
