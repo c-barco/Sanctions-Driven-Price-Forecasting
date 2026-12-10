@@ -1,6 +1,9 @@
 """Price ingestion, standardisation, and quality checks.
 
-Bronze holds the adjusted-close series returned by Yahoo Finance.  Silver
+Bronze holds the adjusted-close series returned by Yahoo Finance.  It is
+written only when a download actually happens (``download_prices.py`` or
+``run_pipeline.py --refresh-prices``/an uncovered period) and is never pruned:
+retiring an instrument in config only removes it from silver and gold.  Silver
 holds the validated canonical price table and its daily returns.  The mapping
 from analytical identifiers (``BRENT``) to Yahoo symbols (``BZ=F``) is kept in
 ``config/config.yaml`` so downstream modelling never depends on provider names.
@@ -49,7 +52,7 @@ def normalise_prices(prices: pd.DataFrame, tickers: Sequence[str] | None = None)
     return out.dropna(how="all")
 
 
-def _close_from_yahoo_response(raw: pd.DataFrame | pd.Series, yahoo_symbols: Sequence[str]) -> pd.DataFrame:
+def close_from_yahoo_response(raw: pd.DataFrame | pd.Series, yahoo_symbols: Sequence[str]) -> pd.DataFrame:
     """Extract close values from yfinance's flat and multi-index responses."""
     if raw is None or raw.empty:
         return pd.DataFrame()
@@ -84,7 +87,7 @@ def _download_closes(tickers: Sequence[str], start: pd.Timestamp, end: pd.Timest
         progress=False,
         group_by="column",
     )
-    close = _close_from_yahoo_response(raw, yahoo_symbols)
+    close = close_from_yahoo_response(raw, yahoo_symbols)
     close = close.rename(columns={config.yahoo_symbol(ticker): ticker for ticker in requested})
     # Yahoo occasionally omits one symbol from a successful bulk response.
     # Retry only the missing item so a temporary supplier quirk does not drop a
@@ -101,7 +104,7 @@ def _download_closes(tickers: Sequence[str], start: pd.Timestamp, end: pd.Timest
             progress=False,
             group_by="column",
         )
-        retry_close = _close_from_yahoo_response(retry_raw, [symbol])
+        retry_close = close_from_yahoo_response(retry_raw, [symbol])
         if symbol in retry_close and not retry_close[symbol].dropna().empty:
             close[ticker] = retry_close[symbol]
     return normalise_prices(close, requested)
@@ -113,6 +116,16 @@ def read_prices(path: str | Path, tickers: Sequence[str] | None = None) -> pd.Da
     if not path.exists():
         return pd.DataFrame(columns=list(tickers) if tickers is not None else all_tickers())
     return normalise_prices(pd.read_csv(path, index_col=0, parse_dates=True), tickers)
+
+
+def read_price_cache(path: str | Path) -> pd.DataFrame:
+    """Read every series stored in a bronze cache, with canonical column names."""
+    path = Path(path)
+    if not path.exists():
+        return pd.DataFrame()
+    raw = pd.read_csv(path, index_col=0, parse_dates=True)
+    columns = list(dict.fromkeys(config.canonical_symbol(str(column)) for column in raw.columns))
+    return normalise_prices(raw, columns)
 
 
 def write_prices(prices: pd.DataFrame, path: str | Path) -> None:
@@ -137,20 +150,48 @@ def cache_covers(prices: pd.DataFrame, tickers: Sequence[str], start, end) -> bo
     return True
 
 
-def merge_prices(existing: pd.DataFrame, downloaded: pd.DataFrame, tickers: Sequence[str]) -> pd.DataFrame:
-    """Preserve old history but prefer non-null values freshly returned by Yahoo."""
-    old = normalise_prices(existing, tickers) if not existing.empty else pd.DataFrame(columns=tickers)
-    fresh = normalise_prices(downloaded, tickers)
-    return normalise_prices(fresh.combine_first(old), tickers)
+def merge_prices(existing: pd.DataFrame, downloaded: pd.DataFrame,
+                 tickers: Sequence[str] | None = None) -> pd.DataFrame:
+    """Update a cache with freshly downloaded series without splicing vintages.
+
+    Yahoo's ``auto_adjust`` closes are rescaled after every dividend or split,
+    so an older download is on a different adjustment basis.  For each fresh
+    series, older history is rescaled by the median fresh/old ratio on the
+    overlapping dates before it fills dates the fresh pull does not cover.
+    Columns that were not downloaded are kept unchanged.
+    """
+    old_columns = [str(column) for column in existing.columns] if not existing.empty else []
+    fresh_columns = list(tickers) if tickers is not None else [str(column) for column in downloaded.columns]
+    columns = list(dict.fromkeys([*old_columns, *fresh_columns]))
+    old = normalise_prices(existing, columns) if not existing.empty else pd.DataFrame(columns=columns, dtype=float)
+    fresh = normalise_prices(downloaded, fresh_columns)
+    index = old.index.union(fresh.index)
+    out = old.reindex(index=index, columns=columns)
+    for ticker in fresh_columns:
+        new = fresh[ticker].dropna()
+        if new.empty:
+            continue
+        previous = old[ticker].dropna() if ticker in old else pd.Series(dtype=float)
+        overlap = new.index.intersection(previous.index)
+        if len(overlap):
+            ratio = float((new.loc[overlap] / previous.loc[overlap]).median())
+            if abs(ratio - 1) > 1e-9:
+                log.info("Rescaled cached %s history by %.6f to the fresh adjustment basis.", ticker, ratio)
+            previous = previous * ratio
+        elif not previous.empty:
+            log.warning("Fresh %s download does not overlap the cache; older history kept unscaled.", ticker)
+        out[ticker] = new.combine_first(previous).reindex(index)
+    return normalise_prices(out, columns)
 
 
 def load_prices(tickers: Sequence[str], start, end, cache_path: str | Path | None = None,
-                refresh: bool = False) -> pd.DataFrame:
+                refresh: bool = False, offline: bool = False) -> pd.DataFrame:
     """Load prices for a requested inclusive period, downloading only when needed.
 
-    The bronze cache is extended rather than replaced.  Crucially, it is never
-    allowed to retain columns outside ``tickers``: obsolete assets are pruned
-    whenever the canonical cache is refreshed or rewritten.
+    The bronze cache is written only after a download, keeps every series it
+    already holds, and is never pruned to the configured universe; the
+    returned frame contains only ``tickers``.  ``offline=True`` never contacts
+    Yahoo and fails if the cache does not cover the period.
     """
     requested = list(dict.fromkeys(tickers))
     if not requested:
@@ -162,6 +203,11 @@ def load_prices(tickers: Sequence[str], start, end, cache_path: str | Path | Non
     cached = read_prices(cache_path, requested)
     if not refresh and cache_covers(cached, requested, start, end):
         prices = cached
+    elif offline:
+        raise RuntimeError(
+            f"Offline run: the bronze price cache {cache_path} does not cover {start.date()} to {end.date()} "
+            "for every requested series. Run download_prices.py with network access first."
+        )
     else:
         fresh = _download_closes(requested, start, end)
         if fresh.empty:
@@ -170,15 +216,12 @@ def load_prices(tickers: Sequence[str], start, end, cache_path: str | Path | Non
             log.warning("Yahoo Finance returned no usable prices; using existing bronze cache.")
             prices = cached
         else:
-            prices = merge_prices(cached, fresh, requested)
-            write_prices(prices, cache_path)
+            full_cache = merge_prices(read_price_cache(cache_path), fresh, requested)
+            write_prices(full_cache, cache_path)
+            prices = normalise_prices(full_cache, requested)
         missing = [ticker for ticker in requested if ticker not in prices or prices[ticker].dropna().empty]
         if missing:
             log.warning("No usable Yahoo Finance data returned for: %s", ", ".join(missing))
-    # ``read_prices`` already selects the current configured universe. Writing
-    # it back removes assets retired from config/config.yaml even on a cached
-    # (no-network) run.
-    write_prices(prices, cache_path)
     return prices.loc[(prices.index >= start) & (prices.index <= end), requested]
 
 

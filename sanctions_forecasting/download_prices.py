@@ -9,74 +9,28 @@ From the ``sanctions_forecasting`` directory:
     python download_prices.py --start 2020-01-01 --end 2026-10-28
 
 The output is the bronze table ``data/bronze/prices/yahoo_adjusted_close.csv``
-and the matching silver price/return tables.  Columns use the stable analytical
-identifiers configured in ``config/config.yaml`` (for example ``BRENT`` rather
-than Yahoo's ``BZ=F``).
+only; silver prices/returns and the price audit are produced by
+``run_pipeline.py``.  Columns use the stable analytical identifiers configured
+in ``config/config.yaml`` (for example ``BRENT`` rather than Yahoo's ``BZ=F``).
+Downloading a subset with ``--tickers`` updates only those series and keeps
+every other series already in the cache.
 """
 from __future__ import annotations
 
 import argparse
 import logging
-import os
 from pathlib import Path
 from typing import Callable, Sequence
 
 import pandas as pd
 
 import config
-from src.prices import all_tickers, audit_prices, write_silver_prices
+from src.prices import (
+    all_tickers, close_from_yahoo_response, merge_prices, normalise_prices, read_price_cache, write_prices,
+)
 
 
 log = logging.getLogger(__name__)
-
-def normalise_prices(prices: pd.DataFrame, tickers: Sequence[str]) -> pd.DataFrame:
-    """Return a clean wide price table with a timezone-naive Date index.
-
-    The pipeline reads the first CSV column as its index, so this function also
-    makes duplicate dates, duplicate ticker columns, and Yahoo's occasional
-    timezone-aware index harmless before the file is written.
-    """
-    out = prices.copy()
-    out.index = pd.to_datetime(out.index, errors="coerce")
-    if isinstance(out.index, pd.DatetimeIndex) and out.index.tz is not None:
-        out.index = out.index.tz_localize(None)
-    out = out.loc[out.index.notna()]
-    out = out.loc[~out.index.duplicated(keep="last")].sort_index()
-    out = out.loc[:, ~out.columns.duplicated(keep="last")]
-    out = out.reindex(columns=list(tickers)).apply(pd.to_numeric, errors="coerce")
-    out.index.name = "Date"
-    return out.dropna(how="all")
-
-
-def close_from_download(raw: pd.DataFrame | pd.Series, tickers: Sequence[str]) -> pd.DataFrame:
-    """Extract the Close level from either yfinance column layout.
-
-    yfinance normally returns columns in ``(Price, Ticker)`` order, but some
-    versions or single-ticker calls return a flat table.  Supporting both keeps
-    this script compatible with the notebook's simple ``[\"Close\"]`` approach.
-    """
-    if raw is None or raw.empty:
-        return pd.DataFrame()
-
-    requested = list(tickers)
-    if isinstance(raw, pd.Series):
-        return raw.to_frame(name=requested[0]) if len(requested) == 1 else pd.DataFrame()
-
-    if isinstance(raw.columns, pd.MultiIndex):
-        data: dict[str, pd.Series] = {}
-        for ticker in requested:
-            matches = [column for column in raw.columns if ticker in column and "Close" in column]
-            if matches:
-                data[ticker] = raw[matches[0]]
-        return pd.DataFrame(data, index=raw.index)
-
-    present = [ticker for ticker in requested if ticker in raw.columns]
-    if present:
-        return raw[present].copy()
-    if len(requested) == 1 and "Close" in raw.columns:
-        return raw["Close"].to_frame(name=requested[0])
-    return pd.DataFrame(index=raw.index)
-
 
 def _download_once(
     downloader: Callable[..., pd.DataFrame], tickers: Sequence[str], start: pd.Timestamp, end: pd.Timestamp | None
@@ -93,7 +47,7 @@ def _download_once(
     # "latest available close", which is useful for a routinely refreshed cache.
     if end is not None:
         request["end"] = (end + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-    return close_from_download(downloader(**request), tickers)
+    return close_from_yahoo_response(downloader(**request), tickers)
 
 
 def download_adjusted_closes(
@@ -126,28 +80,6 @@ def download_adjusted_closes(
     return normalise_prices(prices, canonical)
 
 
-def merge_prices(existing: pd.DataFrame, downloaded: pd.DataFrame, tickers: Sequence[str]) -> pd.DataFrame:
-    """Keep existing history and prefer fresh non-null values for matching dates."""
-    old = normalise_prices(existing, tickers) if not existing.empty else pd.DataFrame(columns=tickers)
-    fresh = normalise_prices(downloaded, tickers)
-    return normalise_prices(fresh.combine_first(old), tickers)
-
-
-def read_prices(path: Path, tickers: Sequence[str]) -> pd.DataFrame:
-    """Read an existing pipeline cache without assuming its date header name."""
-    if not path.exists():
-        return pd.DataFrame(columns=tickers)
-    return normalise_prices(pd.read_csv(path, index_col=0, parse_dates=True), tickers)
-
-
-def write_prices(prices: pd.DataFrame, path: Path) -> None:
-    """Atomically replace the cache only after a complete CSV has been created."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.stem}.tmp{path.suffix}")
-    prices.to_csv(temporary, index_label="Date")
-    os.replace(temporary, path)
-
-
 def parse_date(value: str, option: str) -> pd.Timestamp:
     """Give a concise CLI error for invalid date arguments."""
     try:
@@ -171,12 +103,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help=f"last requested date, including target buffer (default: {config.PRICE_END})")
     parser.add_argument("--output", type=Path, default=config.BRONZE_PRICES,
                         help="pipeline price-cache CSV to write")
-    parser.add_argument("--audit-output", type=Path, default=config.GOLD_QUALITY / "price_audit.csv",
-                        help="data-quality audit CSV to write")
     parser.add_argument("--tickers", nargs="+", default=all_tickers(), metavar="TICKER",
                         help="canonical instrument ids to download (default: retained assets and benchmarks)")
     parser.add_argument("--no-merge", action="store_true",
-                        help="replace rather than retain dates already present in the output CSV")
+                        help="discard older history of the downloaded series (other series are kept)")
     return parser
 
 
@@ -195,17 +125,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if missing_from_download:
         log.warning("No usable Yahoo Finance data returned for: %s", ", ".join(missing_from_download))
 
-    prices = downloaded if args.no_merge else merge_prices(read_prices(args.output, tickers), downloaded, tickers)
+    cache = read_price_cache(args.output)
+    if args.no_merge and not cache.empty:
+        cache = cache.drop(columns=[ticker for ticker in tickers if ticker in cache.columns])
+    prices = merge_prices(cache, downloaded, tickers)
     write_prices(prices, args.output)
-    write_silver_prices(prices)
-
-    args.audit_output.parent.mkdir(parents=True, exist_ok=True)
-    audit = audit_prices(prices)
-    audit.to_csv(args.audit_output, index=False)
     first, last = prices.index.min().date(), prices.index.max().date()
-    log.info("Wrote %d dates x %d tickers to %s (%s to %s)", len(prices), len(prices.columns),
-             args.output, first, last)
-    log.info("Wrote price audit to %s", args.audit_output)
+    log.info("Wrote %d dates x %d series to %s (%s to %s); updated: %s", len(prices), len(prices.columns),
+             args.output, first, last, ", ".join(tickers))
+    log.info("Run run_pipeline.py to rebuild silver prices and the price audit.")
     return 0
 
 
