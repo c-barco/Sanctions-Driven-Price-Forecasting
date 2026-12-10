@@ -143,6 +143,59 @@ def _event_features(index: pd.DatetimeIndex, events: pd.DataFrame, asset: str) -
     return daily.join(regime).reindex(columns=[*SANCTION_COLS, *REGIME_EVENT_COLS], fill_value=0.0)
 
 
+_MAX_COLUMNS = {"news_coverage_masked", "news_coverage_run_days", "news_coverage_observed"}
+# Daily statistics that are not additive across days: a per-article average
+# word count, and a count of *distinct* sources (summing would double count).
+_NON_ADDITIVE_COUNTS = {"news_word_count", "news_source_count"}
+
+
+def _base_name(column: str) -> tuple[str, str]:
+    prefix = "eu_" if column.startswith("eu_") else ""
+    return prefix, column.removeprefix(prefix)
+
+
+def _weight_column(column: str, columns) -> str | None:
+    """Article count that weights a per-article average or share."""
+    prefix, base = _base_name(column)
+    if base.endswith("_tone") and base.startswith("news_") and base not in {"news_tone", "news_sector_tone"}:
+        topic_count = f"{prefix}{base.removesuffix('_tone')}_count"
+        if topic_count in columns:
+            return topic_count
+    total = f"{prefix}news_count"
+    return total if total in columns else None
+
+
+def _combine_news_rows(data: pd.DataFrame, keys) -> pd.DataFrame:
+    """Combine several daily rows that map to one date (e.g. Sat+Sun+Mon).
+
+    Additive counts are summed; distinct-source counts take the maximum;
+    coverage flags take the maximum; every other per-article average, share or
+    tone is weighted by its article count, so a one-article Saturday does not
+    weigh as much as a busy Monday.
+    """
+    keys = pd.Index(keys) if not isinstance(keys, (pd.Series, pd.Index)) else keys
+    columns = list(data.columns)
+    out = {}
+    for column in columns:
+        prefix, base = _base_name(column)
+        values = pd.to_numeric(data[column], errors="coerce")
+        if base in _MAX_COLUMNS or base == "news_source_count":
+            out[column] = values.groupby(keys).max()
+        elif base.endswith("_count") and base not in _NON_ADDITIVE_COUNTS:
+            out[column] = values.groupby(keys).sum(min_count=1)
+        else:
+            weight_name = _weight_column(column, columns)
+            plain = values.groupby(keys).mean()
+            if weight_name is None:
+                out[column] = plain
+                continue
+            weights = pd.to_numeric(data[weight_name], errors="coerce").where(values.notna())
+            numerator = (values * weights).groupby(keys).sum(min_count=1)
+            denominator = weights.groupby(keys).sum(min_count=1)
+            out[column] = (numerator / denominator.where(denominator > 0)).fillna(plain)
+    return pd.DataFrame(out).sort_index()
+
+
 def _aggregate_news_by_date(news: pd.DataFrame) -> pd.DataFrame:
     """Collapse duplicate source rows while respecting count vs. score fields."""
     data = news.copy()
@@ -164,15 +217,9 @@ def _aggregate_news_by_date(news: pd.DataFrame) -> pd.DataFrame:
             numeric.append(column)
     if not numeric:
         return pd.DataFrame(index=pd.DatetimeIndex([], name="date"))
-    aggregations = {
-        column: (
-            "max" if column in {"news_coverage_masked", "news_coverage_run_days"}
-            else "sum" if column.endswith("_count")
-            else "mean"
-        )
-        for column in numeric
-    }
-    return data.groupby("date", sort=True).agg(aggregations)
+    combined = _combine_news_rows(data[numeric].reset_index(drop=True), data["date"].reset_index(drop=True))
+    combined.index.name = "date"
+    return combined
 
 
 def _asset_news_calendar(news: pd.DataFrame, asset: str) -> pd.DataFrame:
@@ -248,16 +295,8 @@ def _align_news_to_trading_days(index: pd.DatetimeIndex, news: pd.DataFrame | No
     daily = daily.iloc[usable].copy()
     daily.index = index[positions[usable]]
     # Weekend/holiday news and any same-session source rows now share one
-    # trading date. Counts add up; all other GDELT metrics remain means.
-    aggregations = {
-        column: (
-            "max" if column in {"news_coverage_masked", "news_coverage_run_days"}
-            else "sum" if column.endswith("_count")
-            else "mean"
-        )
-        for column in daily.columns
-    }
-    daily = daily.groupby(level=0, sort=True).agg(aggregations)
+    # trading date (see _combine_news_rows for how each field combines).
+    daily = _combine_news_rows(daily.reset_index(drop=True), pd.Index(daily.index))
 
     aligned = empty.copy()
     if "news_coverage_masked" in daily:

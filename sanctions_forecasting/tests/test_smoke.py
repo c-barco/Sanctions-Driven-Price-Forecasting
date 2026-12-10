@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -374,3 +375,27 @@ def test_use_saved_events_fails_loudly_when_the_table_is_missing(tmp_path):
 
     with pytest.raises(SystemExit, match="use-saved-events"):
         run_pipeline.load_saved_events(tmp_path / "missing.csv")
+
+
+def test_weekend_news_combines_counts_sources_and_averages_correctly():
+    """Regression (m-05): Monday rows summed per-article word counts and
+    distinct-source counts across Saturday/Sunday/Monday."""
+    index = pd.DatetimeIndex([pd.Timestamp("2024-03-08"), pd.Timestamp("2024-03-11")])  # Friday, Monday
+    news = pd.DataFrame({
+        "date": pd.to_datetime(["2024-03-09", "2024-03-11"]),  # Saturday, Monday
+        "news_count": [1.0, 3.0],
+        "news_source_count": [1.0, 2.0],
+        "news_word_count": [600.0, 600.0],
+        "news_tone": [4.0, 0.0],
+        "news_defence_count": [1.0, 0.0],
+        "news_defence_tone": [2.0, 0.0],
+        "news_coverage_masked": [False, False],
+    })
+
+    monday = fm._align_news_to_trading_days(index, news, "LMT").loc[pd.Timestamp("2024-03-11")]
+
+    assert monday["news_count"] == 4
+    assert monday["news_source_count"] == 2
+    assert monday["news_word_count"] == 600
+    assert monday["news_tone"] == pytest.approx(1.0)          # (1*4 + 3*0) / 4
+    assert monday["news_defence_tone"] == pytest.approx(2.0)  # only Saturday had defence articles
