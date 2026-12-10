@@ -34,9 +34,13 @@ All pipeline data live at the repository root in `data/`.
 |---|---|---|
 | Bronze/manual | Source-shaped, reproducible inputs; no modelling transformations | `bronze/prices/yahoo_adjusted_close.csv`, `bronze/news/gdelt/*.csv`, `manual/Data_news.parquet`, `bronze/web/` |
 | Silver | Validated and standardised tables | `silver/prices/prices_clean.csv`, `silver/prices/returns.csv`, `silver/news/gdelt_articles.csv`, `silver/sanctions/` |
-| Gold | Analysis-ready features, quality checks, and results | `gold/news/news_daily.csv`, `gold/features/`, `gold/event_study/`, `gold/models/`, `gold/quality/` |
+| Gold | Analysis-ready features, event studies and quality checks | `gold/news/news_daily.csv`, `gold/features/`, `gold/event_study/`, `gold/quality/` |
+| Staging | Generated files awaiting human review (gitignored) | `staging/eu_events_candidates.csv`, notebook scratch output |
+| `results/` (repo root) | Published, tracked copy of the walk-forward evaluation and the event-study summary | written only by `scripts/run_evaluation.py` |
 
-`data/manual/eu_events_manual.csv` is a curated source input, rather than a derived layer. It remains editable by hand and is combined with the scraped Council material in the silver sanctions table.
+`data/manual/eu_events_manual.csv` is a curated source input, rather than a derived layer. It remains editable by hand and is combined with the scraped Council material in the silver sanctions table. The pipeline never writes to `data/manual/`; only `update_eu_calendar.py --merge-reviewed` changes the calendar, and only with rows a reviewer marked `approved`.
+
+Every path is defined once in `sanctions_forecasting/config.py`. `config.ROOT` is the folder that contains `config/config.yaml` (override with the `SANCTIONS_FORECASTING_ROOT` environment variable).
 
 `data/manual/Data_news.parquet` is a tracked, already-cleaned article-level GDELT table. When `data/bronze/news/gdelt/` has no raw CSV export, the pipeline uses this Parquet table automatically. It covers March 2022 onward and lacks the stored `POLITICAL_TURMOIL` flag, so that unmeasured theme is omitted rather than manufactured as zero.
 
@@ -51,11 +55,11 @@ All pipeline data live at the repository root in `data/`.
 
 ## Next steps
 
-1. **Repair the remaining external-data gap.** Complete and review the EU calendar through the analysis end date; `sanctions_event_coverage.csv` exposes the current authority-level gaps. Generate safe review candidates with `update_eu_calendar.py`, then explicitly merge approved rows. For a detail-rich OFAC calendar, refresh with `--deep`.
+1. **Keep the EU calendar reviewed.** It now covers 23 February 2022 to 15 October 2026 (86 included releases). `sanctions_event_coverage.csv` exposes authority-level gaps. Generate review candidates with `update_eu_calendar.py`, then explicitly merge approved rows. For a detail-rich OFAC calendar, refresh with `--deep`.
 
 2. **Inspect the combined feature panel.** Check `data/gold/quality/news_coverage.csv` and `data/gold/features/market_news_sanctions_panel.csv`. It combines return lags with GDELT tone, news volume/theme features, and aligned OFAC/EU sanctions variables. Check that after-close and weekend news are assigned to the next trading session.
 
-3. **Make the evidence more robust.** Compare the chronological GDELT-V2Tone ablations in `data/gold/models/ablation_results.csv`: `price_only`, `price+sanctions`, `price+gdelt_news`, and `price+gdelt_news+sanctions`. Add rolling-origin, asset-aware validation and uncertainty tests before claiming predictive improvement.
+3. **Read the walk-forward evidence, not a single split.** `results/metrics.csv` and `results/significance.csv` compare B0, B1, M1, M2 and M3 over expanding folds with Holm-adjusted tests; see `reports/RESULTS.md`. Evaluate the reserved final hold-out (`--final`) only once, after the model set is frozen.
 
 4. **Interpret and stress-test the findings.** Compare the model results with the CAR results in `data/gold/event_study/`. Then rerun sensitivity checks with alternative analysis windows, lag lengths, and `AFTER_CLOSE` settings. Record whether the sanctions-plus-news model improves consistently rather than only for one period or asset group.
 
@@ -67,13 +71,16 @@ From the repository root:
 python -m venv .venv
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 # Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt   # installs this package (editable) with pinned versions
 
 # Obtain the entire buffered price range implied by config/config.yaml.
 python scripts/download_prices.py
 
-# Build silver/gold data and models using the configured analysis dates.
+# Build silver and gold data (prices, news, sanctions, event study, feature panel).
 python scripts/run_pipeline.py
+
+# Walk-forward model evaluation; writes the published copy in results/.
+python scripts/run_evaluation.py
 
 # Offline checks.
 python -m pytest -q
@@ -97,6 +104,7 @@ python scripts/run_pipeline.py --refresh-news
 python scripts/run_pipeline.py --refresh-web
 python scripts/run_pipeline.py --allow-no-news
 python scripts/run_pipeline.py --allow-incomplete-prices
+python scripts/run_pipeline.py --offline   # no network: cached bronze only
 ```
 
 Before the first OFAC/Council scrape, replace the placeholder contact address in `sanctions_forecasting/config.py`'s `USER_AGENT`.
@@ -111,7 +119,8 @@ sanctions listing and cache the listing HTML in bronze:
 python scripts/update_eu_calendar.py --start 2022-01-01 --end 2026-10-28
 ```
 
-It writes `data/manual/eu_events_candidates.csv` with `include=0` and
+It writes `data/staging/eu_events_candidates.csv` (never `data/manual/`) and refuses to
+overwrite an existing candidate file unless you pass `--append` or `--force`. Every candidate has `include=0` and
 `review_status=needs_review` for every candidate. Review the dates, source URLs,
 direction, programme, sector tags, designation count, and inclusion choice.
 Copy or rename the reviewed file, mark only verified rows `approved`, then merge
@@ -122,8 +131,10 @@ python scripts/update_eu_calendar.py --merge-reviewed data/manual/eu_events_cand
 ```
 
 The merge preserves existing curated rows and rejects approved entries without
-a valid date and official source URL. It never modifies the manual calendar
-during discovery.
+a valid date and official source URL. Duplicate checks compare URLs without
+case or trailing-slash differences. If the reviewed file has review decisions
+but none is `approved`, the merge stops with an error instead of silently
+adding nothing. Discovery never modifies the manual calendar.
 
 If the Council returns HTTP 403 for automated requests, the script exits
 without creating or changing any calendar file. Save one of the official
@@ -149,15 +160,16 @@ then the pipeline reapplies the configured source whitelist, minimum word
 count, URL de-duplication, and New York market-close rule. Installing from the
 root `requirements.txt` installs `pyarrow`, which is required to read it.
 
-Raw exports remain supported. [`notebooks/02_gdelt_pilot_2022_03.ipynb`](../notebooks/02_gdelt_pilot_2022_03.ipynb) defines their source contract. Use its BigQuery query against `gdelt-bq.gdeltv2.gkg_partitioned`, then place the **unmodified CSV export(s)** in:
+Raw exports remain supported. [`notebooks/02_gdelt_pilot_2022_03.ipynb`](../notebooks/02_gdelt_pilot_2022_03.ipynb) documents the source whitelist and theme filters used for the BigQuery export from `gdelt-bq.gdeltv2.gkg_partitioned`; the SQL text itself is not stored in this repository, nor is the CSV-to-Parquet step that produced `Data_news.parquet`. Place the **unmodified CSV export(s)** in:
 
 ```
 data/bronze/news/gdelt/
 ```
 
-When raw CSVs are present they take precedence over the Parquet fallback. Run
-`python scripts/run_pipeline.py --refresh-news` after adding or
-replacing either input so the silver and gold news tables are rebuilt. You can
+When raw CSVs are present they take precedence over the Parquet fallback. The
+pipeline stores a fingerprint of the news inputs and settings next to the gold
+news table and rebuilds silver and gold news automatically when either
+changes; `--refresh-news` forces a rebuild. You can
 also pass a CSV, Parquet file, or directory through `--news-input`.
 
 Each export must contain the GDELT fields used by the notebook: `GKGRECORDID`, `DATE`, `SourceCommonName`, `DocumentIdentifier`, `V2Themes`, `V2Tone`, and `TranslationInfo`. The pipeline then performs the notebook's transformations in code:
@@ -182,8 +194,27 @@ explicit in `config/config.yaml`.
 `run_evaluation.py` evaluates B0 (naive), B1 (price only), M1 (price + GDELT
 V2Tone), M2 (price + sanctions), and M3 (price + GDELT V2Tone + sanctions).
 There is no external Loughran--McDonald input. All models use the same
-expanding-window folds and the same eligible rows. Any date with a lagged
-coverage mask is excluded rather than imputed as zero.
+expanding-window folds and the same eligible rows.
+
+- **Forecast origin.** A forecast is made at the close of session *t* for the
+  return from *t* to *t+h*. Features are what is known at that close: returns
+  up to and including *t* (`ret_lag0`...), news assigned to session *t* (already
+  shifted past the market close), and sanctions dated up to *t-1*, because
+  release times are not observed. Rows whose news is masked as a coverage gap
+  are excluded rather than imputed as zero.
+- **Folds.** 504 initial training dates, 21 test dates per fold, a 5-date
+  embargo, and the last 63 dates reserved as a final hold-out that is used only
+  with `--final`. Training rows whose *h*-session target ends on or after the
+  test start are purged. Ridge's inner `TimeSeriesSplit` has a gap of *h-1*.
+- **Inference.** Diebold--Mariano (HAC, Harvey correction) and Clark--West
+  against B1; exact McNemar only for *h* = 1, because overlapping 5-session
+  targets break its independence assumption. Holm's correction runs over the
+  whole grid of tests in a split.
+- **Leakage checks.** Shuffled-label and shuffled-feature runs must stay within
+  three binomial standard errors (using effective sample size *n/h*) of the
+  majority-class rate.
+- **Event study.** `run_pipeline.py` writes the event study to gold;
+  `run_evaluation.py` copies its summary to `results/event_study.csv`.
 
 ```powershell
 python scripts/run_evaluation.py
@@ -226,4 +257,6 @@ fixed display width, Markdown also permits HTML:
 - Bronze files should be retained between runs. Refreshing an upstream source is explicit (`--refresh-prices` or `--refresh-web`).
 - Price and GDELT raw files can be large and are ignored by Git. Keep a record of the BigQuery query period and export date with the project submission.
 - GDELT's `DATE` is a processing timestamp, not necessarily the original publication time. The close-time rule is therefore conservative, but still cannot prove intraday publication availability.
-- OFAC pages show dates but not reliable timestamps. Set `AFTER_CLOSE` in `config.py` if a sensitivity analysis should move an authority's events to the following trading day.
+- OFAC pages show dates but not reliable timestamps. Set `AFTER_CLOSE` in `config.py` if a sensitivity analysis should move an authority's events to the following trading day. The forecasting models already lag sanctions one session regardless.
+- `--offline` runs with no network access: prices and web pages must already be cached in bronze, and a missing cache entry raises an error instead of downloading.
+- `download_prices.py` writes only the bronze price cache; when Yahoo revises adjusted closes, older cached history is rescaled to the fresh vintage before merging.

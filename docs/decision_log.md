@@ -1,7 +1,7 @@
 # Decision log
 
 > This is a reconstruction of the decisions expressed by the repository as of
-> 11 November 2026. It records current defaults and their rationale; it is not
+> 11 November 2026 (DL-009, DL-010 and DL-014 updated 10 December 2026). It records current defaults and their rationale; it is not
 > a contemporaneous historical record. Update the relevant entry when changing
 > a material assumption, data source, model design, or evaluation rule.
 
@@ -105,28 +105,42 @@ information before it would have been observable. See
 
 ### DL-009 - Use an event-study design that separates anticipation and reaction
 
-**Decision.** Estimate normal returns from trading days -120 through -20 before
-each event, require at least 60 observations, and report cumulative abnormal
-returns over `[-1,0]`, `[0,1]`, and `[0,5]` windows. Count same-day events only
-once in summary statistics.
+**Decision.** For each event, estimate normal returns from the most recent 100
+clean sessions ending 20 sessions before the event, searched within the last 250
+sessions; sessions inside any other event's CAR window are excluded from
+estimation. Stocks and ETFs use a market model against their configured
+benchmark (forward-filled onto the asset's own sessions); commodity futures use
+a constant-mean model. Returns are computed on each asset's own trading
+calendar. Report cumulative abnormal returns over `[-1,0]`, `[0,1]`, and
+`[0,5]`. Count same-day events once, and base inference on a t-statistic
+clustered over events whose CAR windows overlap.
 
 **Rationale.** The windows expose anticipation, immediate reaction, and roughly
-one trading week, while de-duplication avoids overstating evidence from
-clustered events. See [config.py](../sanctions_forecasting/config.py) and
+one trading week. Excluding contaminated sessions keeps earlier sanctions out
+of the normal-return model; the clustered statistic avoids treating overlapping
+events as independent evidence. Clusters are weighted equally, so the
+clustered t can differ in sign from the event-weighted mean when one cluster is
+extreme. See [config.py](../sanctions_forecasting/config.py) and
 [event_study.py](../sanctions_forecasting/event_study.py).
 
 ### DL-010 - Evaluate predictive value chronologically
 
-**Decision.** Build features from five return lags plus sanctions variables and,
-when supplied, daily GDELT news features. Forecast one- and five-day returns with a
-time-ordered 70/30 train/test split and an embargo equal to the forecast horizon.
-Compare each feature set with a price-only baseline.
+**Decision.** Forecast one- and five-session returns from the close of
+session *t* with expanding walk-forward folds (504 initial dates, 21-date test
+blocks, a 5-date embargo, and target-overlap purging), and keep the last 63
+dates as a final hold-out that is evaluated only once. Features are what is
+known at the forecast origin: return lags including *t*, news assigned to
+session *t*, and sanctions up to *t-1*. Compare B0 (naive), B1 (price only),
+M1 (+ GDELT), M2 (+ sanctions) and M3 (+ both) on identical rows, with
+Diebold--Mariano (HAC, Harvey), Clark--West, McNemar for *h* = 1 only, and Holm's
+correction over the whole test grid.
 
-**Rationale.** Features at day *t* must use only information available by that
-day's close; a chronological split and embargo limit look-ahead leakage from
-overlapping targets. GDELT's processing timestamps are converted to New York
-time; after-close and non-trading-day news are moved forward before modelling.
-See
+**Rationale.** A single 70/30 split gives one noisy estimate and was replaced.
+Using news through *t* is safe because GDELT processing times are converted to
+New York time and anything after the close moves to the next session;
+sanctions lack release times, so they are lagged one session. Purging and
+the embargo stop overlapping 5-session targets from leaking across the
+train/test boundary. See [evaluate.py](../sanctions_forecasting/evaluate.py),
 [features_models.py](../sanctions_forecasting/features_models.py) and
 [config.py](../sanctions_forecasting/config.py).
 
@@ -174,7 +188,7 @@ See
 ### DL-014 - Discover EU events separately and merge only reviewed rows
 
 **Decision.** Use `update_eu_calendar.py` to crawl the official Council
-sanctions listing into a review-only candidate CSV. Only rows a reviewer marks
+sanctions listing into a review-only candidate CSV in `data/staging/`. Only rows a reviewer marks
 `approved`, with a date and source URL, may be explicitly merged into
 `eu_events_manual.csv`.
 
@@ -185,13 +199,22 @@ the event study from unreviewed false positives. See
 [update_eu_calendar.py](../sanctions_forecasting/cli/update_eu_calendar.py) and
 [sanctions_eu.py](../sanctions_forecasting/sanctions_eu.py).
 
+**Applied (December 2026).** The curated rows remain authoritative through
+21 July 2022; 77 reviewed releases dated after that were approved and merged,
+giving 86 included EU events from February 2022 to October 2026. Reviewed
+`regime_type` values outside the allowed vocabulary were mapped
+(`individual` -> `individual_listing`; `hybrid`, `human_rights`, `enforcement`,
+`chemical_weapons` -> `other`), and each mapped row's note records the original.
+
 ## Constraints and decisions still to make
 
 - **Interpret small samples cautiously.** Clustered events and test samples
   below 30 rows remain indicative, even over the expanded study period.
-- **Preserve the GDELT query evidence.** The BigQuery export and its query
+- **Preserve the GDELT query evidence.** The SQL used for the BigQuery export
+  and the CSV-to-Parquet step behind `Data_news.parquet` are not in the
+  repository and should be added. The export and its query
   period should be kept in `data/bronze/news/gdelt/`; GDELT's processing time
   is a conservative availability proxy, not an original-publication timestamp.
-- **Complete external source coverage.** The EU calendar needs reviewed entries
-  through the study end date. The coverage audits and candidate script identify
+- **Keep external source coverage reviewed.** The EU calendar is reviewed
+  through October 2026. The coverage audits and candidate script identify
   gaps but cannot invent source material.
