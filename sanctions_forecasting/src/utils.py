@@ -45,6 +45,6 @@ def ensure_dirs() -> None:
         config.BRONZE_PRICES.parent, config.BRONZE_NEWS, config.BRONZE_WEB,
         config.SILVER_PRICES.parent, config.SILVER_NEWS.parent, config.SILVER_SANCTIONS,
         config.GOLD_NEWS.parent, config.GOLD_FEATURES, config.GOLD_EVENT_STUDY,
-        config.GOLD_MODELS, config.GOLD_QUALITY,
+        config.GOLD_QUALITY,
     ):
         d.mkdir(parents=True, exist_ok=True)

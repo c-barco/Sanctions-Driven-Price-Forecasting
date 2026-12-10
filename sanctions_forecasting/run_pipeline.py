@@ -201,15 +201,14 @@ def main() -> None:
         es.summarize_cars(es.explode_sectors(cars), by=("asset", "sector", "direction", "window")) \
             .to_csv(config.GOLD_EVENT_STUDY / "event_study_by_sector.csv", index=False)
 
-    # 6. Gold modelling panel and ablation comparison.
-    log.info("6/6 features and models")
+    # 6. Gold modelling panel. Models are evaluated only by run_evaluation.py
+    # (expanding walk-forward folds); the former single-split ablation was
+    # removed because it could not handle masked news-coverage days.
+    log.info("6/6 gold feature panel")
     event_features = aligned.merge(relevant, on="event_id")
     panel = fm.build_panel(analysis_prices, event_features, news_features, start, end)
     config.GOLD_FEATURES.mkdir(parents=True, exist_ok=True)
-    config.GOLD_MODELS.mkdir(parents=True, exist_ok=True)
     panel.to_csv(config.GOLD_FEATURES / "market_news_sanctions_panel.csv")
-    results = fm.evaluate(panel)
-    results.to_csv(config.GOLD_MODELS / "ablation_results.csv", index=False)
 
     pd.set_option("display.width", 200, "display.max_columns", 20)
     print("\nEvents per direction:\n", relevant["direction"].value_counts().to_string())
@@ -217,9 +216,9 @@ def main() -> None:
         print("\nAverage CAR by asset and direction (reaction window [0,1]):")
         summary = es.summarize_cars(cars)
         print(summary[summary["window"] == "[0,1]"].to_string(index=False))
-    print("\nModel comparison (lower RMSE / higher accuracy than price_only = extra features add value):")
-    print(results.to_string(index=False) if not results.empty else "not enough data for a split")
-    print(f"\nGold datasets written under {config.DATA_GOLD}")
+    print(f"\nGold panel: {len(panel)} rows for {panel['asset'].nunique() if not panel.empty else 0} assets.")
+    print(f"Gold datasets written under {config.DATA_GOLD}")
+    print("Next step: python run_evaluation.py  (walk-forward model evaluation)")
 
 
 if __name__ == "__main__":

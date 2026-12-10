@@ -53,7 +53,6 @@ SILVER_SANCTIONS = DATA_SILVER / "sanctions"
 GOLD_NEWS = DATA_GOLD / "news" / "news_daily.csv"
 GOLD_FEATURES = DATA_GOLD / "features"
 GOLD_EVENT_STUDY = DATA_GOLD / "event_study"
-GOLD_MODELS = DATA_GOLD / "models"
 GOLD_QUALITY = DATA_GOLD / "quality"
 
 # Compatibility aliases for the scraping modules.  New code should use the
@@ -164,7 +163,6 @@ SECTOR_KEYWORDS = {
 # --------------------------------------------------------------------------
 LAGS = 5
 HORIZONS = [1, 5]
-TRAIN_FRAC = 0.7
 
 # --------------------------------------------------------------------------
 # Web scraping etiquette

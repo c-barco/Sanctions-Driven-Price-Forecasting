@@ -131,12 +131,11 @@ def test_event_study_detects_planted_effect_and_models_run():
     assert "energy" in set(by_sector["sector"])
 
     panel = fm.build_panel(prices, aligned.merge(events, on="event_id"), None, "2022-03-01", "2022-03-31")
-    res = fm.evaluate(panel)
-    assert {"price_only", "price+sanctions"} <= set(res["feature_set"])
+    assert set(fm.SANCTION_COLS) <= set(panel.columns)
 
     sent = pd.DataFrame({"date": pd.bdate_range("2022-03-01", "2022-03-31"), "sentiment": 0.1})
     panel = fm.build_panel(prices, aligned.merge(events, on="event_id"), sent, "2022-03-01", "2022-03-31")
-    assert "price+sentiment+sanctions" in set(fm.evaluate(panel)["feature_set"])
+    assert set(fm.SENTIMENT_COLS) <= set(panel.columns)
 
 
 def test_price_audit():
@@ -159,7 +158,7 @@ def test_unknown_designation_counts_are_not_misrepresented_as_zero():
     panel = fm.build_panel(prices, unknown_count_event, None, "2022-03-01", "2022-03-31")
 
     assert "ev_designated" not in panel.columns
-    assert "ev_designated" not in fm.feature_sets(panel)["price+sanctions"]
+    assert "ev_designated" not in fm.SANCTION_COLS
 
 
 def test_targeted_sanctions_are_directional_and_persistent():
@@ -266,3 +265,26 @@ def test_event_coverage_audit_reports_missing_authority_metadata():
     assert by_authority.loc["OFAC", "missing_source_url_pct"] == 100.0
     assert by_authority.loc["OFAC", "missing_designation_count_pct"] == 100.0
     assert by_authority.loc["EU", "relevant_events"] == 0
+
+
+def test_masked_news_panel_runs_through_walk_forward_evaluation():
+    """Regression (C-01): masked coverage days are NaN in the gold panel and
+    must be excluded by the evaluator rather than crash model fitting."""
+    import evaluate
+
+    prices = synthetic_prices()
+    empty_events = pd.DataFrame(columns=["event_id", "asset", "event_day", "tightening", "easing", "n_designated"])
+    dates = pd.date_range(prices.index.min(), prices.index.max(), freq="D")
+    news = pd.DataFrame({"date": dates, "news_count": 10.0, "news_tone": -1.0, "sentiment": -1.0,
+                         "news_coverage_masked": False})
+    gap = news["date"].between(pd.Timestamp("2021-09-01"), pd.Timestamp("2021-09-10"))
+    news.loc[gap, ["news_count", "news_tone", "sentiment"]] = np.nan
+    news.loc[gap, "news_coverage_masked"] = True
+
+    panel = fm.build_panel(prices, empty_events, news, prices.index.min(), prices.index.max())
+    assert panel["news_tone"].isna().any()
+
+    result = evaluate.run_walk_forward(panel, initial_train=150, test_step=40, embargo=5,
+                                       final_holdout=20, bootstrap_reps=5, random_state=1)
+    assert not result.metrics.empty
+    assert set(result.metrics.loc[result.metrics["status"] == "ok", "model"]) >= {"B0", "B1"}

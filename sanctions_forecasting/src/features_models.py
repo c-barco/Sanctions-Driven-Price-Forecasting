@@ -1,4 +1,6 @@
-"""Leakage-safe market, sanctions, and GDELT-news features.
+"""Leakage-safe market, sanctions, and GDELT-news features for the gold panel.
+
+Model fitting and evaluation live in ``evaluate.py`` (walk-forward only).
 
 The GDELT input is the daily gold table created from the BigQuery export used
 in ``DM&ML_Prueba1_un_mes.ipynb``.  Its dates represent *availability* at the
@@ -13,10 +15,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import LogisticRegression, Ridge
-from sklearn.metrics import roc_auc_score
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
 
 import config
 
@@ -340,62 +338,3 @@ def build_panel(prices: pd.DataFrame, aligned_events: pd.DataFrame, news: pd.Dat
     panel = pd.concat(frames)
     return panel.dropna(subset=["ret", f"ret_lag{lags}", "fwd1"])
 
-
-def feature_sets(panel: pd.DataFrame, lags: int | None = None) -> dict[str, list[str]]:
-    """Feature-set ablations, retaining old sentiment labels for comparability."""
-    lags = lags or config.LAGS
-    price = [f"ret_lag{lag}" for lag in range(1, lags + 1)]
-    sanctions = [column for column in SANCTION_COLS if column in panel.columns]
-    sets = {"price_only": price, "price+sanctions": price + sanctions}
-    if set(SENTIMENT_COLS).issubset(panel.columns):
-        sets["price+sentiment"] = price + SENTIMENT_COLS
-        sets["price+sentiment+sanctions"] = price + SENTIMENT_COLS + sanctions
-    rich_news = [column for column in NEWS_COLS if column in panel.columns]
-    # At least one GDELT-specific feature beyond the legacy sentiment pair.
-    if any(column.startswith("news_") for column in rich_news):
-        sets["price+gdelt_news"] = price + rich_news
-        sets["price+gdelt_news+sanctions"] = price + rich_news + sanctions
-    return sets
-
-
-def evaluate(panel: pd.DataFrame, horizons=None, train_frac: float | None = None) -> pd.DataFrame:
-    """Compare feature sets chronologically, with an embargo for overlapping targets."""
-    horizons = horizons or config.HORIZONS
-    train_frac = train_frac or config.TRAIN_FRAC
-    rows = []
-    for group, group_frame in panel.groupby("asset_type"):
-        dates = np.sort(group_frame.index.unique())
-        n_train_dates = int(len(dates) * train_frac)
-        if n_train_dates < 3 or n_train_dates >= len(dates):
-            log.warning("Group %s has too few dates for a split (%d).", group, len(dates))
-            continue
-        for horizon in horizons:
-            target = f"fwd{horizon}"
-            data = group_frame.dropna(subset=[target])
-            train = data[data.index < dates[max(n_train_dates - horizon, 0)]]
-            test = data[data.index >= dates[n_train_dates]]
-            if len(train) < 10 or len(test) < 3:
-                continue
-            y_train_class, y_test_class = (train[target] > 0).astype(int), (test[target] > 0).astype(int)
-            majority = int(y_train_class.mean() >= 0.5)
-            for name, columns in feature_sets(panel).items():
-                row = {
-                    "group": group, "horizon": horizon, "feature_set": name,
-                    "n_train": len(train), "n_test": len(test),
-                    "majority_acc": round(float((y_test_class == majority).mean()), 3),
-                }
-                if y_train_class.nunique() == 2:
-                    classifier = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
-                    classifier.fit(train[columns], y_train_class)
-                    row["acc"] = round(float((classifier.predict(test[columns]) == y_test_class).mean()), 3)
-                    if y_test_class.nunique() == 2:
-                        row["auc"] = round(float(roc_auc_score(y_test_class, classifier.predict_proba(test[columns])[:, 1])), 3)
-                regressor = make_pipeline(StandardScaler(), Ridge(alpha=10.0))
-                regressor.fit(train[columns], train[target])
-                prediction = regressor.predict(test[columns])
-                row["rmse"] = round(float(np.sqrt(np.mean((test[target] - prediction) ** 2))), 5)
-                row["rmse_predict_zero"] = round(float(np.sqrt(np.mean(test[target] ** 2))), 5)
-                row["dir_acc"] = round(float((np.sign(prediction) == np.sign(test[target])).mean()), 3)
-                row["note"] = "tiny test sample: indicative only" if len(test) < 30 else ""
-                rows.append(row)
-    return pd.DataFrame(rows)
