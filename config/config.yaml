@@ -12,7 +12,8 @@ analysis:
   min_price_coverage: 0.95
   min_price_observations: 60
 
-# These are the only instruments retained from yfinance.ipynb. Keys are the
+# These are the only instruments retained from notebooks/01_price_quality_checks.ipynb
+# (formerly yfinance.ipynb). Keys are the
 # stable column names used throughout bronze, silver and gold; `yahoo` is the
 # symbol sent to Yahoo Finance.
 instruments:
