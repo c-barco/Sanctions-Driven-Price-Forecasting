@@ -8,6 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from src import news  # noqa: E402
 from src.news import (  # noqa: E402
     aggregate_daily_news,
     clean_gdelt_articles,
@@ -200,3 +201,39 @@ def test_prepared_parquet_file_is_discovered_and_loaded_without_a_real_engine(tm
 def test_prepared_parquet_missing_required_fields_fails_clearly():
     with pytest.raises(ValueError, match="Prepared GDELT input is missing required columns"):
         clean_prepared_gdelt_articles(_prepared_gdelt().drop(columns="ts_ny"))
+
+
+def test_configured_close_minute_and_timezone_are_honoured():
+    """Regression (m-09): the US close ignored its minutes and timezone setting."""
+    articles = pd.DataFrame({"ts_utc": pd.to_datetime(["2024-03-11 20:15:00"], utc=True)})  # 16:15 EDT
+    default = news._assign_available_date(articles, 16)
+    later_close = news._assign_available_date(articles, 16, close_minute=30)
+    london = news._assign_available_date(articles, 16, market_tz="Europe/London")  # 20:15 GMT
+
+    assert default.loc[0, "available_date"] == pd.Timestamp("2024-03-12")
+    assert later_close.loc[0, "available_date"] == pd.Timestamp("2024-03-11")
+    assert london.loc[0, "available_date"] == pd.Timestamp("2024-03-12")
+
+
+def test_gold_news_is_rebuilt_when_inputs_or_settings_change(tmp_path, monkeypatch):
+    """Regression (M-11): gold news was reused whenever the file merely existed."""
+    import json
+
+    import config
+    import run_pipeline
+
+    source = tmp_path / "news.csv"
+    source.write_text("a,b\n1,2\n", encoding="utf-8")
+    gold = tmp_path / "news_daily.csv"
+    meta = tmp_path / "news_daily.meta.json"
+    gold.write_text("date\n", encoding="utf-8")
+    monkeypatch.setattr(config, "GOLD_NEWS", gold)
+    monkeypatch.setattr(config, "GOLD_NEWS_META", meta)
+    settings = {"min_words": 100}
+
+    assert run_pipeline._news_is_stale([source], settings)  # no fingerprint yet
+    meta.write_text(json.dumps({"fingerprint": news.news_input_fingerprint([source], settings)}), encoding="utf-8")
+    assert not run_pipeline._news_is_stale([source], settings)
+    assert run_pipeline._news_is_stale([source], {"min_words": 150})
+    source.write_text("a,b\n1,3\n", encoding="utf-8")
+    assert run_pipeline._news_is_stale([source], settings)

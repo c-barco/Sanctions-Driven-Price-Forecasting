@@ -13,6 +13,7 @@ The analysis dates and retained instruments come from ``../config/config.yaml``.
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 from pathlib import Path
 
@@ -36,30 +37,57 @@ def _default_news_inputs() -> list[Path]:
     return []
 
 
+def _news_settings() -> dict:
+    """Every configuration value that changes the cleaned/daily news tables."""
+    close_hour, close_minute = map(int, config.NEWS_MARKET_CLOSE.split(":", maxsplit=1))
+    europe_close_hour, europe_close_minute = map(int, config.NEWS_EUROPE_MARKET_CLOSE.split(":", maxsplit=1))
+    return {
+        "sources": config.NEWS_SOURCES,
+        "themes": config.NEWS_THEMES,
+        "market_tz": config.NEWS_TIMEZONE,
+        "close_hour": close_hour,
+        "close_minute": close_minute,
+        "min_words": config.NEWS_MIN_WORD_COUNT,
+        "coverage_gap_min_days": config.NEWS_COVERAGE_GAP_MIN_DAYS,
+        "coverage_near_zero_max_articles": config.NEWS_COVERAGE_NEAR_ZERO_MAX_ARTICLES,
+        "europe_tz": config.NEWS_EUROPE_TIMEZONE,
+        "europe_close_hour": europe_close_hour,
+        "europe_close_minute": europe_close_minute,
+    }
+
+
+def _news_is_stale(files: list[Path], settings: dict) -> bool:
+    """True when gold news is missing or was built from other inputs/settings."""
+    if not config.GOLD_NEWS.exists() or not config.GOLD_NEWS_META.exists():
+        return True
+    try:
+        stored = json.loads(config.GOLD_NEWS_META.read_text(encoding="utf-8")).get("fingerprint")
+    except (OSError, ValueError):
+        return True
+    return stored != gdelt_news.news_input_fingerprint(files, settings)
+
+
 def _prepare_news(inputs: list[Path], refresh: bool, log: logging.Logger, start, end,
                   allow_no_news: bool = False) -> pd.DataFrame | None:
-    """Build silver/gold news tables and require in-window data by default."""
-    should_build = refresh or not config.GOLD_NEWS.exists()
+    """Build silver/gold news tables and require in-window data by default.
+
+    The tables are rebuilt whenever the input files or the news settings in
+    config/config.yaml differ from those recorded next to the gold table.
+    """
+    files = gdelt_news.discover_news_files(inputs) if inputs else []
+    settings = _news_settings()
+    should_build = refresh or (_news_is_stale(files, settings) if files else not config.GOLD_NEWS.exists())
     if should_build:
-        files = gdelt_news.discover_news_files(inputs) if inputs else []
         if files:
-            close_hour = int(config.NEWS_MARKET_CLOSE.split(":", maxsplit=1)[0])
-            europe_close_hour, europe_close_minute = map(int, config.NEWS_EUROPE_MARKET_CLOSE.split(":", maxsplit=1))
             log.info("   cleaning %d GDELT news input(s)", len(files))
-            articles, daily = gdelt_news.prepare_gdelt_news(
-                files,
-                sources=config.NEWS_SOURCES,
-                themes=config.NEWS_THEMES,
-                market_tz=config.NEWS_TIMEZONE,
-                close_hour=close_hour,
-                min_words=config.NEWS_MIN_WORD_COUNT,
-                coverage_gap_min_days=config.NEWS_COVERAGE_GAP_MIN_DAYS,
-                coverage_near_zero_max_articles=config.NEWS_COVERAGE_NEAR_ZERO_MAX_ARTICLES,
-                europe_tz=config.NEWS_EUROPE_TIMEZONE,
-                europe_close_hour=europe_close_hour,
-                europe_close_minute=europe_close_minute,
-            )
+            articles, daily = gdelt_news.prepare_gdelt_news(files, **settings)
             gdelt_news.write_news_tables(articles, daily, config.SILVER_NEWS, config.GOLD_NEWS)
+            config.GOLD_NEWS_META.write_text(json.dumps({
+                "fingerprint": gdelt_news.news_input_fingerprint(files, settings),
+                "inputs": [str(path.relative_to(config.ROOT)) if path.is_relative_to(config.ROOT) else str(path)
+                           for path in files],
+                "settings": settings,
+            }, indent=2), encoding="utf-8")
             log.info("   wrote %d cleaned articles and %d daily news rows", len(articles), len(daily))
         else:
             message = (

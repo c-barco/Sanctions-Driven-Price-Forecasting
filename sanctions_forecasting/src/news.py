@@ -124,11 +124,12 @@ def _available_date_for_exchange(timestamps: pd.Series, timezone: str, close_hou
 
 def _assign_available_date(articles: pd.DataFrame, close_hour: int,
                            europe_tz: str = "Europe/Berlin", europe_close_hour: int = 17,
-                           europe_close_minute: int = 30) -> pd.DataFrame:
+                           europe_close_minute: int = 30, *, market_tz: str = "America/New_York",
+                           close_minute: int = 0) -> pd.DataFrame:
     """Add US and XETRA no-look-ahead availability dates to canonical rows."""
     articles = articles.copy()
     articles["available_date"] = _available_date_for_exchange(
-        articles["ts_utc"], "America/New_York", close_hour
+        articles["ts_utc"], market_tz, close_hour, close_minute
     )
     articles["available_date_europe"] = _available_date_for_exchange(
         articles["ts_utc"], europe_tz, europe_close_hour, europe_close_minute
@@ -169,6 +170,7 @@ def clean_gdelt_articles(
     europe_tz: str = "Europe/Berlin",
     europe_close_hour: int = 17,
     europe_close_minute: int = 30,
+    close_minute: int = 0,
 ) -> pd.DataFrame:
     """Create a clean article-level table from a GDELT BigQuery CSV export.
 
@@ -224,7 +226,8 @@ def clean_gdelt_articles(
 
     articles = _deduplicate_articles(articles)
     articles = _assign_available_date(
-        articles, close_hour, europe_tz, europe_close_hour, europe_close_minute
+        articles, close_hour, europe_tz, europe_close_hour, europe_close_minute,
+        market_tz=market_tz, close_minute=close_minute,
     )
     return articles.sort_values(["available_date", "ts_ny", "url"], kind="stable").reset_index(drop=True)
 
@@ -240,6 +243,7 @@ def clean_prepared_gdelt_articles(
     europe_tz: str = "Europe/Berlin",
     europe_close_hour: int = 17,
     europe_close_minute: int = 30,
+    close_minute: int = 0,
 ) -> pd.DataFrame:
     """Adapt the project's pre-cleaned GDELT Parquet table to canonical articles.
 
@@ -309,7 +313,8 @@ def clean_prepared_gdelt_articles(
     articles = articles.loc[valid].copy()
     articles = _deduplicate_articles(articles)
     articles = _assign_available_date(
-        articles, close_hour, europe_tz, europe_close_hour, europe_close_minute
+        articles, close_hour, europe_tz, europe_close_hour, europe_close_minute,
+        market_tz=market_tz, close_minute=close_minute,
     )
     return articles.sort_values(["available_date", "ts_ny", "url"], kind="stable").reset_index(drop=True)
 
@@ -482,7 +487,7 @@ def prepare_gdelt_news(
     close_hour: int = 16, min_words: int = 100, require_any_theme: bool = True,
     coverage_gap_min_days: int = 3, coverage_near_zero_max_articles: int = 4,
     europe_tz: str = "Europe/Berlin", europe_close_hour: int = 17,
-    europe_close_minute: int = 30,
+    europe_close_minute: int = 30, close_minute: int = 0,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Turn raw CSV or prepared Parquet GDELT files into canonical news tables."""
     selected_themes = _unique(DEFAULT_THEMES if themes is None else themes)
@@ -499,12 +504,12 @@ def prepare_gdelt_news(
         if RAW_GDELT_COLUMNS.issubset(raw.columns):
             parts.append(clean_gdelt_articles(
                 raw, sources, selected_themes, market_tz, close_hour, min_words, require_any_theme,
-                europe_tz, europe_close_hour, europe_close_minute,
+                europe_tz, europe_close_hour, europe_close_minute, close_minute,
             ))
         elif PREPARED_GDELT_COLUMNS.issubset(raw.columns):
             parts.append(clean_prepared_gdelt_articles(
                 raw, sources, selected_themes, market_tz, close_hour, min_words, require_any_theme,
-                europe_tz, europe_close_hour, europe_close_minute,
+                europe_tz, europe_close_hour, europe_close_minute, close_minute,
             ))
         else:
             raise ValueError(
@@ -555,6 +560,21 @@ def audit_daily_news(daily: pd.DataFrame, start, end) -> pd.DataFrame:
         ),
         "has_window_coverage": bool(in_window["news_count"].notna().any()) if "news_count" in in_window else False,
     }])
+
+
+def news_input_fingerprint(files: Iterable[str | Path], settings: dict) -> str:
+    """Hash of the news input files' contents and the settings that shape them."""
+    import hashlib
+    import json
+
+    digest = hashlib.sha256()
+    digest.update(json.dumps(settings, sort_keys=True, default=str).encode("utf-8"))
+    for path in sorted(Path(item) for item in files):
+        digest.update(path.name.encode("utf-8"))
+        with path.open("rb") as handle:
+            for block in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(block)
+    return digest.hexdigest()
 
 
 def write_news_tables(articles: pd.DataFrame, daily: pd.DataFrame, articles_path: str | Path,

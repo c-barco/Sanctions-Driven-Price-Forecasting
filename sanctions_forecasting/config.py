@@ -51,6 +51,7 @@ SILVER_RETURNS = DATA_SILVER / "prices" / "returns.csv"
 SILVER_NEWS = DATA_SILVER / "news" / "gdelt_articles.csv"
 SILVER_SANCTIONS = DATA_SILVER / "sanctions"
 GOLD_NEWS = DATA_GOLD / "news" / "news_daily.csv"
+GOLD_NEWS_META = DATA_GOLD / "news" / "news_daily.meta.json"   # input fingerprint
 GOLD_FEATURES = DATA_GOLD / "features"
 GOLD_EVENT_STUDY = DATA_GOLD / "event_study"
 GOLD_QUALITY = DATA_GOLD / "quality"
