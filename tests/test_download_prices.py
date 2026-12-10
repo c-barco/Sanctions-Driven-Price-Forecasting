@@ -1,15 +1,12 @@
 """Offline checks for the pipeline-compatible Yahoo Finance downloader."""
-import sys
-from pathlib import Path
 
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from download_prices import download_adjusted_closes  # noqa: E402
-from src import prices as pipeline_prices  # noqa: E402
-from src.prices import close_from_yahoo_response, merge_prices, normalise_prices  # noqa: E402
+from sanctions_forecasting.cli.download_prices import download_adjusted_closes
+from sanctions_forecasting import prices as pipeline_prices
+from sanctions_forecasting.prices import close_from_yahoo_response, merge_prices, normalise_prices
 
 
 def test_close_from_multiindex_yfinance_response():
@@ -111,7 +108,7 @@ def test_subset_download_keeps_other_cached_series():
 
 
 def test_cli_no_longer_carries_its_own_price_helpers():
-    import download_prices
+    from sanctions_forecasting.cli import download_prices
 
     for name in ("normalise_prices", "merge_prices", "read_prices", "write_prices"):
         assert getattr(download_prices, name, None) in (None, getattr(pipeline_prices, name, None))

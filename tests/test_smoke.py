@@ -3,21 +3,18 @@
 They use small fake pages that copy the structure of the real OFAC / Council
 pages, and synthetic prices, to check the logic (parsing, alignment, CAR, models).
 """
-import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import config  # noqa: E402
-from src import event_study as es  # noqa: E402
-from src import events as ev  # noqa: E402
-from src import features_models as fm  # noqa: E402
-from src import prices as px  # noqa: E402
-from src import sanctions_eu, sanctions_ofac  # noqa: E402
+from sanctions_forecasting import config
+from sanctions_forecasting import event_study as es
+from sanctions_forecasting import events as ev
+from sanctions_forecasting import features_models as fm
+from sanctions_forecasting import prices as px
+from sanctions_forecasting import sanctions_eu, sanctions_ofac
 
 LISTING_HTML = """
 <div><a href="https://ofac.treasury.gov/recent-actions/20220324">Russia-related Designations; Issuance of Russia-related General License</a>
@@ -271,7 +268,7 @@ def test_event_coverage_audit_reports_missing_authority_metadata():
 def test_masked_news_panel_runs_through_walk_forward_evaluation():
     """Regression (C-01): masked coverage days are NaN in the gold panel and
     must be excluded by the evaluator rather than crash model fitting."""
-    import evaluate
+    from sanctions_forecasting import evaluate
 
     prices = synthetic_prices()
     empty_events = pd.DataFrame(columns=["event_id", "asset", "event_day", "tightening", "easing", "n_designated"])
@@ -343,7 +340,7 @@ def test_cluster_robust_t_stat_merges_overlapping_event_windows():
 def test_offline_fetch_refuses_network_and_cache_writes_are_atomic(tmp_path, monkeypatch):
     """Regressions M-07/m-10."""
     import pytest
-    from src import utils
+    from sanctions_forecasting import utils
 
     cache = tmp_path / "page.html"
     monkeypatch.setattr(utils, "OFFLINE", True)
@@ -371,7 +368,7 @@ def test_offline_fetch_refuses_network_and_cache_writes_are_atomic(tmp_path, mon
 def test_use_saved_events_fails_loudly_when_the_table_is_missing(tmp_path):
     """Regression (M-07): a missing saved table silently fell back to scraping OFAC."""
     import pytest
-    import run_pipeline
+    from sanctions_forecasting.cli import run_pipeline
 
     with pytest.raises(SystemExit, match="use-saved-events"):
         run_pipeline.load_saved_events(tmp_path / "missing.csv")

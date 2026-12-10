@@ -4,9 +4,9 @@
 Examples
 --------
 
-    python sanctions_forecasting/run_evaluation.py
-    python sanctions_forecasting/run_evaluation.py --initial-train 504 --test-step 21
-    python sanctions_forecasting/run_evaluation.py --final
+    python scripts/run_evaluation.py
+    python scripts/run_evaluation.py --initial-train 504 --test-step 21
+    python scripts/run_evaluation.py --final
 
 The default run leaves the final hold-out untouched. ``--final`` evaluates it
 after the cross-validation run, writing separate ``split=final`` rows.
@@ -19,8 +19,8 @@ from pathlib import Path
 
 import pandas as pd
 
-import config
-import evaluate
+from sanctions_forecasting import config
+from sanctions_forecasting import evaluate
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     log = logging.getLogger("evaluation")
     if not args.panel.exists():
-        raise SystemExit(f"Saved feature panel not found: {args.panel}. Run run_pipeline.py first.")
+        raise SystemExit(f"Saved feature panel not found: {args.panel}. Run scripts/run_pipeline.py first.")
     panel = evaluate.load_panel(args.panel)
     result = evaluate.run_walk_forward(
         panel,
@@ -77,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.event_study.exists():
         event_summary = pd.read_csv(args.event_study)
     else:
-        log.warning("Event-study summary not found at %s; run run_pipeline.py first.", args.event_study)
+        log.warning("Event-study summary not found at %s; run scripts/run_pipeline.py first.", args.event_study)
         event_summary = pd.DataFrame()
     event_summary.to_csv(output / "event_study.csv", index=False)
 

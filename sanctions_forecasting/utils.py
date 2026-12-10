@@ -8,7 +8,7 @@ from pathlib import Path
 
 import requests
 
-import config
+from sanctions_forecasting import config
 
 log = logging.getLogger(__name__)
 _session: requests.Session | None = None

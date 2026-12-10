@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-import config
+from sanctions_forecasting import config
 
 
 #: Sessions searched backwards for a clean estimation sample.

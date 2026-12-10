@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sanctions-forecasting"
+version = "0.2.0"
+description = "Sanctions- and news-driven price forecasting on a bronze/silver/gold data layout"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.14"
+# Exact pins: the versions the published results/ were produced and tested with.
+dependencies = [
+    "beautifulsoup4==4.15.0",
+    "matplotlib==3.11.2",
+    "numpy==2.5.4",
+    "pandas==3.1.1",
+    "pyarrow==26.0.1",
+    "PyYAML==6.0.3",
+    "requests==2.34.2",
+    "scikit-learn==1.9.1",
+    "scipy==1.18.1",
+    "yfinance==1.8.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[project.scripts]
+sf-run-pipeline = "sanctions_forecasting.cli.run_pipeline:main"
+sf-run-evaluation = "sanctions_forecasting.cli.run_evaluation:main"
+sf-download-prices = "sanctions_forecasting.cli.download_prices:main"
+sf-update-eu-calendar = "sanctions_forecasting.cli.update_eu_calendar:main"
+
+[tool.setuptools]
+packages = ["sanctions_forecasting", "sanctions_forecasting.cli"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

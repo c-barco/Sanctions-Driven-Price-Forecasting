@@ -5,8 +5,8 @@ Examples
 --------
 From the ``sanctions_forecasting`` directory:
 
-    python download_prices.py
-    python download_prices.py --start 2020-01-01 --end 2026-10-28
+    python scripts/download_prices.py
+    python scripts/download_prices.py --start 2020-01-01 --end 2026-10-28
 
 The output is the bronze table ``data/bronze/prices/yahoo_adjusted_close.csv``
 only; silver prices/returns and the price audit are produced by
@@ -24,8 +24,8 @@ from typing import Callable, Sequence
 
 import pandas as pd
 
-import config
-from src.prices import (
+from sanctions_forecasting import config
+from sanctions_forecasting.prices import (
     all_tickers, close_from_yahoo_response, merge_prices, normalise_prices, read_price_cache, write_prices,
 )
 
@@ -133,7 +133,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     first, last = prices.index.min().date(), prices.index.max().date()
     log.info("Wrote %d dates x %d series to %s (%s to %s); updated: %s", len(prices), len(prices.columns),
              args.output, first, last, ", ".join(tickers))
-    log.info("Run run_pipeline.py to rebuild silver prices and the price audit.")
+    log.info("Run scripts/run_pipeline.py to rebuild silver prices and the price audit.")
     return 0
 
 

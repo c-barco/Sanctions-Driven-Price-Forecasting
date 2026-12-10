@@ -15,8 +15,8 @@ import re
 import numpy as np
 import pandas as pd
 
-import config
-from src import sanctions_eu, sanctions_ofac
+from sanctions_forecasting import config
+from sanctions_forecasting import sanctions_eu, sanctions_ofac
 
 log = logging.getLogger(__name__)
 

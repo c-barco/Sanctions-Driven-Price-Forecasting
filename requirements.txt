@@ -1,1 +1,4 @@
--r sanctions_forecasting/requirements.txt
+# Single supported install: the package plus test tools, with the exact
+# versions pinned in pyproject.toml.
+#   python -m pip install -r requirements.txt
+-e .[dev]

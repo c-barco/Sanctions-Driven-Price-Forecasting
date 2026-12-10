@@ -5,11 +5,11 @@ Examples
 --------
 From the repository root:
 
-    python sanctions_forecasting/update_eu_calendar.py --start 2022-01-01 --end 2026-10-28
-    python sanctions_forecasting/update_eu_calendar.py --refresh
-    python sanctions_forecasting/update_eu_calendar.py --input-html C:\\Downloads\\russia-timeline.html --program Russia
-    python sanctions_forecasting/update_eu_calendar.py --input-html C:\\Downloads\\belarus-timeline.html --program Belarus --append
-    python sanctions_forecasting/update_eu_calendar.py --merge-reviewed data/manual/eu_events_candidates_reviewed.csv
+    python scripts/update_eu_calendar.py --start 2022-01-01 --end 2026-10-28
+    python scripts/update_eu_calendar.py --refresh
+    python scripts/update_eu_calendar.py --input-html C:\\Downloads\\russia-timeline.html --program Russia
+    python scripts/update_eu_calendar.py --input-html C:\\Downloads\\belarus-timeline.html --program Belarus --append
+    python scripts/update_eu_calendar.py --merge-reviewed data/manual/eu_events_candidates_reviewed.csv
 
 Discovery crawls the official Council sanctions-topic listing, caches the HTML
 under ``data/bronze/web/eu/listing/``, and writes review candidates only, by
@@ -31,8 +31,8 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-import config
-from src import sanctions_eu
+from sanctions_forecasting import config
+from sanctions_forecasting import sanctions_eu
 
 
 CANDIDATE_COLUMNS = [

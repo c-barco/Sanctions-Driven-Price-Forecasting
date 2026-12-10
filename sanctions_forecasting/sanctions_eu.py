@@ -17,8 +17,8 @@ from urllib.parse import parse_qs, urljoin, urlparse
 import pandas as pd
 from bs4 import BeautifulSoup
 
-import config
-from src.utils import fetch_cached
+from sanctions_forecasting import config
+from sanctions_forecasting.utils import fetch_cached
 
 log = logging.getLogger(__name__)
 

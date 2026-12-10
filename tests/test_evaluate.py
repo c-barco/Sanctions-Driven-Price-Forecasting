@@ -1,14 +1,11 @@
 """Synthetic, offline checks for the walk-forward evaluation layer."""
-import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import evaluate as ev  # noqa: E402
+from sanctions_forecasting import evaluate as ev
 
 
 def synthetic_panel(n=260, signal=True, seed=7, news_offset=0):

@@ -1,12 +1,12 @@
 #!/usr/bin/env python
 """Run the bronze -> silver -> gold sanctions/news forecasting pipeline.
 
-    python run_pipeline.py
-    python run_pipeline.py --refresh-prices --refresh-news
-    python run_pipeline.py --news-input data/bronze/news/gdelt
-    python run_pipeline.py --deep
-    python run_pipeline.py --skip-ofac --use-saved-events
-    python run_pipeline.py --offline --use-saved-events   # no network access at all
+    python scripts/run_pipeline.py
+    python scripts/run_pipeline.py --refresh-prices --refresh-news
+    python scripts/run_pipeline.py --news-input data/bronze/news/gdelt
+    python scripts/run_pipeline.py --deep
+    python scripts/run_pipeline.py --skip-ofac --use-saved-events
+    python scripts/run_pipeline.py --offline --use-saved-events   # no network access at all
 
 The analysis dates and retained instruments come from ``../config/config.yaml``.
 """
@@ -19,13 +19,13 @@ from pathlib import Path
 
 import pandas as pd
 
-import config
-from src import event_study as es
-from src import events as ev
-from src import features_models as fm
-from src import news as gdelt_news
-from src import prices as px
-from src import utils
+from sanctions_forecasting import config
+from sanctions_forecasting import event_study as es
+from sanctions_forecasting import events as ev
+from sanctions_forecasting import features_models as fm
+from sanctions_forecasting import news as gdelt_news
+from sanctions_forecasting import prices as px
+from sanctions_forecasting import utils
 
 
 def _default_news_inputs() -> list[Path]:
@@ -134,7 +134,7 @@ def load_saved_events(path: Path) -> pd.DataFrame:
     return events
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--start", default=config.START, help="analysis-window start; defaults to config/config.yaml")
     parser.add_argument("--end", default=config.END, help="analysis-window end; defaults to config/config.yaml")
@@ -153,7 +153,7 @@ def main() -> None:
     parser.add_argument("--refresh-web", action="store_true", help="ignore cached bronze HTML and download again")
     parser.add_argument("--offline", action="store_true",
                         help="never use the network: fail on any price or web-page cache miss")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.offline and (args.refresh_prices or args.refresh_web):
         parser.error("--offline cannot be combined with --refresh-prices or --refresh-web")
     utils.OFFLINE = args.offline
@@ -264,8 +264,9 @@ def main() -> None:
         print(summary[summary["window"] == "[0,1]"].to_string(index=False))
     print(f"\nGold panel: {len(panel)} rows for {panel['asset'].nunique() if not panel.empty else 0} assets.")
     print(f"Gold datasets written under {config.DATA_GOLD}")
-    print("Next step: python run_evaluation.py  (walk-forward model evaluation)")
+    print("Next step: python scripts/run_evaluation.py  (walk-forward model evaluation)")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -1,15 +1,12 @@
 """Offline checks for the GDELT transformations used by the forecasting model."""
-import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src import news  # noqa: E402
-from src.news import (  # noqa: E402
+from sanctions_forecasting import news
+from sanctions_forecasting.news import (
     aggregate_daily_news,
     clean_gdelt_articles,
     clean_prepared_gdelt_articles,
@@ -190,7 +187,7 @@ def test_prepared_parquet_file_is_discovered_and_loaded_without_a_real_engine(tm
 
     # The adapter owns format dispatch; mocking the reader keeps this test
     # offline even before a contributor installs the declared pyarrow extra.
-    monkeypatch.setattr("src.news.pd.read_parquet", lambda _: _prepared_gdelt())
+    monkeypatch.setattr("sanctions_forecasting.news.pd.read_parquet", lambda _: _prepared_gdelt())
     articles, daily = prepare_gdelt_news(
         parquet, sources=["reuters.com"], themes=["SANCTIONS", "MILITARY", "ENV_OIL"], close_hour=16
     )
@@ -219,8 +216,8 @@ def test_gold_news_is_rebuilt_when_inputs_or_settings_change(tmp_path, monkeypat
     """Regression (M-11): gold news was reused whenever the file merely existed."""
     import json
 
-    import config
-    import run_pipeline
+    from sanctions_forecasting import config
+    from sanctions_forecasting.cli import run_pipeline
 
     source = tmp_path / "news.csv"
     source.write_text("a,b\n1,2\n", encoding="utf-8")

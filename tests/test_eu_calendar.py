@@ -1,16 +1,13 @@
 """Offline tests for the reviewed EU-calendar discovery workflow."""
 import logging
-import sys
-from pathlib import Path
 
 import pandas as pd
 import pytest
 import requests
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import update_eu_calendar as updater  # noqa: E402
-from src import sanctions_eu  # noqa: E402
+from sanctions_forecasting.cli import update_eu_calendar as updater
+from sanctions_forecasting import sanctions_eu
 
 
 LISTING_PAGE_0 = """
@@ -85,7 +82,7 @@ def test_pagination_logs_detected_pages_and_truncation(monkeypatch, caplog):
     """
     monkeypatch.setattr(sanctions_eu, "fetch_cached", lambda *args, **kwargs: first_page)
 
-    with caplog.at_level(logging.INFO, logger="src.sanctions_eu"):
+    with caplog.at_level(logging.INFO, logger="sanctions_forecasting.sanctions_eu"):
         sanctions_eu.discover_council_sanctions("2022-01-01", "2026-12-31", max_pages=1)
 
     assert "pager exposes 5 page(s)" in caplog.text
@@ -270,7 +267,7 @@ def test_write_csv_atomic_removes_temporary_file_after_success(tmp_path):
 
 def test_discovery_defaults_to_staging_and_refuses_to_overwrite_reviews(tmp_path, monkeypatch):
     """Regression (M-10): the default run replaced human-reviewed rows in data/manual."""
-    import config
+    from sanctions_forecasting import config
 
     assert config.EU_CALENDAR_CANDIDATES.parent == config.DATA_STAGING
     output = tmp_path / "candidates.csv"

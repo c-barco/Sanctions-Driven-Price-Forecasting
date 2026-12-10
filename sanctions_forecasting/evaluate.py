@@ -34,7 +34,7 @@ from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-import config
+from sanctions_forecasting import config
 
 
 log = logging.getLogger(__name__)

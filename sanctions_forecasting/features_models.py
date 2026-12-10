@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-import config
+from sanctions_forecasting import config
 
 
 log = logging.getLogger(__name__)
