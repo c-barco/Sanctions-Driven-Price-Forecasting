@@ -6,6 +6,7 @@
     python run_pipeline.py --news-input data/bronze/news/gdelt
     python run_pipeline.py --deep
     python run_pipeline.py --skip-ofac --use-saved-events
+    python run_pipeline.py --offline --use-saved-events   # no network access at all
 
 The analysis dates and retained instruments come from ``../config/config.yaml``.
 """
@@ -92,6 +93,19 @@ def _prepare_news(inputs: list[Path], refresh: bool, log: logging.Logger, start,
     return news_features
 
 
+def load_saved_events(path: Path) -> pd.DataFrame:
+    """Read the saved silver event table, failing loudly if it is absent."""
+    if not path.exists():
+        raise SystemExit(
+            f"--use-saved-events was given but {path} does not exist. "
+            "Run once without --use-saved-events to build it (requires the OFAC cache or network)."
+        )
+    events = pd.read_csv(path, parse_dates=["date"])
+    for column in ev.FLAG_COLUMNS + ["tightening", "easing"]:
+        events[column] = events[column].astype(bool)
+    return events
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--start", default=config.START, help="analysis-window start; defaults to config/config.yaml")
@@ -109,7 +123,12 @@ def main() -> None:
     parser.add_argument("--allow-incomplete-prices", action="store_true",
                         help="explicitly exclude instruments that fail the configured price-quality gate")
     parser.add_argument("--refresh-web", action="store_true", help="ignore cached bronze HTML and download again")
+    parser.add_argument("--offline", action="store_true",
+                        help="never use the network: fail on any price or web-page cache miss")
     args = parser.parse_args()
+    if args.offline and (args.refresh_prices or args.refresh_web):
+        parser.error("--offline cannot be combined with --refresh-prices or --refresh-web")
+    utils.OFFLINE = args.offline
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     log = logging.getLogger("pipeline")
@@ -131,7 +150,8 @@ def main() -> None:
         prices = cached_prices.loc[(cached_prices.index >= price_start) & (cached_prices.index <= price_end)].copy()
         log.info("   using existing bronze prices for the explicit incomplete-price diagnostic run")
     else:
-        prices = px.load_prices(px.all_tickers(), price_start, price_end, refresh=args.refresh_prices)
+        prices = px.load_prices(px.all_tickers(), price_start, price_end, refresh=args.refresh_prices,
+                                offline=args.offline)
     px.write_silver_prices(prices)
     config.GOLD_QUALITY.mkdir(parents=True, exist_ok=True)
     px.audit_prices(prices).to_csv(config.GOLD_QUALITY / "price_audit.csv", index=False)
@@ -164,10 +184,8 @@ def main() -> None:
     # event tables live in silver/sanctions.
     log.info("3/6 sanctions events")
     saved = config.SILVER_SANCTIONS / "sanctions_events.csv"
-    if args.use_saved_events and saved.exists():
-        events = pd.read_csv(saved, parse_dates=["date"])
-        for column in ev.FLAG_COLUMNS + ["tightening", "easing"]:
-            events[column] = events[column].astype(bool)
+    if args.use_saved_events:
+        events = load_saved_events(saved)
     else:
         events = ev.build_events(start, end, deep=args.deep, skip_ofac=args.skip_ofac,
                                  refresh=args.refresh_web)

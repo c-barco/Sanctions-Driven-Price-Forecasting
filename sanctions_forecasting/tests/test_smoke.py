@@ -337,3 +337,40 @@ def test_cluster_robust_t_stat_merges_overlapping_event_windows():
     summary = es.summarize_cars(cars)
     assert summary.loc[0, "n"] == 4
     assert summary.loc[0, "n_clusters"] == 3
+
+
+def test_offline_fetch_refuses_network_and_cache_writes_are_atomic(tmp_path, monkeypatch):
+    """Regressions M-07/m-10."""
+    import pytest
+    from src import utils
+
+    cache = tmp_path / "page.html"
+    monkeypatch.setattr(utils, "OFFLINE", True)
+    with pytest.raises(utils.OfflineCacheMiss):
+        utils.fetch_cached("https://example.invalid/x", cache)
+
+    class Response:
+        text = "<html>ok</html>"
+
+        def raise_for_status(self):
+            return None
+
+    class Session:
+        def get(self, *args, **kwargs):
+            return Response()
+
+    monkeypatch.setattr(utils, "OFFLINE", False)
+    monkeypatch.setattr(utils, "get_session", lambda: Session())
+    monkeypatch.setattr(config, "REQUEST_DELAY_SECONDS", 0)
+    assert utils.fetch_cached("https://example.invalid/x", cache) == "<html>ok</html>"
+    assert cache.read_text(encoding="utf-8") == "<html>ok</html>"
+    assert list(tmp_path.iterdir()) == [cache]
+
+
+def test_use_saved_events_fails_loudly_when_the_table_is_missing(tmp_path):
+    """Regression (M-07): a missing saved table silently fell back to scraping OFAC."""
+    import pytest
+    import run_pipeline
+
+    with pytest.raises(SystemExit, match="use-saved-events"):
+        run_pipeline.load_saved_events(tmp_path / "missing.csv")
