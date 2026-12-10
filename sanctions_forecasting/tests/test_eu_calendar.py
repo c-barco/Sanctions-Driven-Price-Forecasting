@@ -300,3 +300,19 @@ def test_merge_fails_loudly_when_reviewed_rows_are_not_marked_approved(tmp_path)
 
     with pytest.raises(ValueError, match="approved"):
         updater.merge_reviewed_candidates(reviewed_path, tmp_path / "manual.csv")
+
+
+def test_merge_treats_trailing_slash_and_case_as_the_same_source_url(tmp_path):
+    """Regression (M-02): manual URLs end in '/', reviewed candidates do not."""
+    manual_path = tmp_path / "eu_events_manual.csv"
+    manual = pd.DataFrame([manual_row()])
+    manual.loc[0, "source_url"] = "https://Example.test/release/"
+    manual.to_csv(manual_path, index=False)
+    reviewed = approved_candidates(discovered_row(title="Same release", source_url="https://example.test/release"))
+    reviewed_path = tmp_path / "reviewed.csv"
+    reviewed.to_csv(reviewed_path, index=False)
+
+    merged, added = updater.merge_reviewed_candidates(reviewed_path, manual_path)
+
+    assert added == 0
+    assert len(merged) == 1

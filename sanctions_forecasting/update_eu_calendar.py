@@ -67,6 +67,13 @@ def to_candidates(discovered: pd.DataFrame) -> pd.DataFrame:
     ).reset_index(drop=True)
 
 
+def normalise_url(url: object) -> str:
+    """Comparison key for a source URL: trimmed, lower-case, no trailing slash."""
+    if url is None or (isinstance(url, float) and pd.isna(url)) or url is pd.NA:
+        return ""
+    return str(url).strip().rstrip("/").lower()
+
+
 def write_csv_atomic(table: pd.DataFrame, path: Path) -> None:
     """Write a calendar table atomically so an interrupted run leaves no partial CSV."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -165,12 +172,14 @@ def merge_reviewed_candidates(reviewed_path: str | Path, manual_path: str | Path
             + candidate_ids(approved.loc[invalid_regime_type])
         )
     approved["regime_type"] = regime_type
-    approved = approved.drop_duplicates("source_url", keep="first")
+    approved = approved.loc[~approved["source_url"].map(normalise_url).duplicated(keep="first")]
     approved = approved[sanctions_eu.MANUAL_COLUMNS]
 
     manual = sanctions_eu.load_manual(manual_path)
-    existing_urls = set(manual["source_url"].fillna("").astype(str).str.strip()) - {""}
-    additions = approved.loc[~approved["source_url"].isin(existing_urls)].copy()
+    # Compare URLs without case/trailing-slash differences so the same Council
+    # release is never added twice.
+    existing_urls = set(manual["source_url"].map(normalise_url)) - {""}
+    additions = approved.loc[~approved["source_url"].map(normalise_url).isin(existing_urls)].copy()
     parts = [frame for frame in (manual, additions) if not frame.empty]
     merged = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=sanctions_eu.MANUAL_COLUMNS)
     merged["date"] = pd.to_datetime(merged["date"], errors="coerce")
