@@ -2,8 +2,20 @@
 
 This module reserves a final hold-out period, builds expanding-window folds
 with an embargo, and applies exactly the same date folds to every ablation.
-Non-price predictors are shifted one asset trading day here, so every feature
-used in a forecast is known before the forecast origin.
+Every predictor is "known at the forecast origin", the close of row ``t``,
+and every target starts at that close (``fwd1`` is the t -> t+1 return):
+
+* price features ``ret_lag0..ret_lag{L-1}`` are the returns ending at closes
+  t, t-1, ...; ``ret_lag0`` is the return realised at the origin close;
+* GDELT news columns are used as they appear on row ``t``: the gold panel
+  only assigns an article to session ``t`` when it was published before that
+  session's close (US 16:00 New York; RHM 17:30 Berlin);
+* sanctions columns are shifted one asset session, because OFAC/EU releases
+  carry a date but no time of day and may have been published after the
+  close of their dated session (``config.AFTER_CLOSE`` is not observable).
+
+Columns that enter a model are prefixed ``known_`` (or are ``ret_lagN``), and
+:func:`assert_known_features` rejects anything else.
 """
 from __future__ import annotations
 
@@ -37,18 +49,18 @@ MODEL_LABELS = {
 }
 PRICE_LAG = re.compile(r"ret_lag\d+$")
 NEWS_COVERAGE_COLUMNS = {"news_coverage_observed", "news_coverage_masked", "news_coverage_run_days"}
-GDELT_RAW_FEATURES = ("lag_news_sector_tone", "lag_news_sector_count", "lag_news_sector_share")
+GDELT_RAW_FEATURES = ("known_news_sector_tone", "known_news_sector_count", "known_news_sector_share")
 GDELT_DYNAMIC_FEATURES = (
-    "lag_news_sector_tone_surprise_5", "lag_news_sector_tone_surprise_10",
-    "lag_news_sector_intensity_5", "lag_news_sector_intensity_10",
+    "known_news_sector_tone_surprise_5", "known_news_sector_tone_surprise_10",
+    "known_news_sector_intensity_5", "known_news_sector_intensity_10",
 )
 GDELT_MODEL_FEATURES = (*GDELT_RAW_FEATURES, *GDELT_DYNAMIC_FEATURES)
 SANCTION_MODEL_FEATURES = (
-    "lag_ev_targeted_n", "lag_ev_tightening", "lag_ev_easing",
-    "lag_ev_targeted_3d", "lag_ev_targeted_5d",
-    "lag_ev_tightening_3d", "lag_ev_tightening_5d", "lag_ev_tightening_3d_decay", "lag_ev_tightening_5d_decay",
-    "lag_ev_easing_3d", "lag_ev_easing_5d", "lag_ev_easing_3d_decay", "lag_ev_easing_5d_decay",
-    "lag_ev_days_since_tightening",
+    "known_ev_targeted_n", "known_ev_tightening", "known_ev_easing",
+    "known_ev_targeted_3d", "known_ev_targeted_5d",
+    "known_ev_tightening_3d", "known_ev_tightening_5d", "known_ev_tightening_3d_decay", "known_ev_tightening_5d_decay",
+    "known_ev_easing_3d", "known_ev_easing_5d", "known_ev_easing_3d_decay", "known_ev_easing_5d_decay",
+    "known_ev_days_since_tightening",
 )
 RIDGE_ALPHAS = np.logspace(-2, 5, 12)
 
@@ -126,7 +138,10 @@ def prepare_evaluation_panel(panel: pd.DataFrame, max_lags: int | None = None) -
         for column in data.columns if (match := PRICE_LAG.fullmatch(str(column)))
     ]
     lag_count = max_lags or max(configured_lags, default=config.LAGS)
-    for lag in range(1, lag_count + 1):
+    # The gold panel's own ret_lag1..L start one session before the origin;
+    # rebuild them so ret_lag0 (the origin-day return) is included.
+    data = data.drop(columns=[column for column in data.columns if PRICE_LAG.fullmatch(str(column))])
+    for lag in range(lag_count):
         data[f"ret_lag{lag}"] = data.groupby("asset", sort=False)["ret"].shift(lag)
 
     news_raw = [
@@ -137,42 +152,42 @@ def prepare_evaluation_panel(panel: pd.DataFrame, max_lags: int | None = None) -
     sanction_raw = [column for column in data.columns if str(column).startswith("ev_")]
     if "news_coverage_masked" in data:
         data["news_coverage_masked"] = _as_bool(data["news_coverage_masked"])
-        data["lag_news_coverage_masked"] = (
-            data.groupby("asset", sort=False)["news_coverage_masked"].shift(1).fillna(False).astype(bool)
-        )
+        data["known_news_coverage_masked"] = data["news_coverage_masked"].astype(bool)
     else:
-        data["lag_news_coverage_masked"] = False
-    lagged_columns: dict[str, pd.Series] = {}
+        data["known_news_coverage_masked"] = False
+    known_columns: dict[str, pd.Series] = {}
     for column in dict.fromkeys(news_raw):
         data[column] = pd.to_numeric(data[column], errors="coerce")
-        # A source-coverage gap is intentionally retained as NaN after
-        # lagging.  It is removed before fitting rather than imputed as zero.
-        lagged_columns[f"lag_{column}"] = data.groupby("asset", sort=False)[column].shift(1)
+        # News on row t was published before close t (see module docstring).
+        # A source-coverage gap stays NaN and is removed before fitting rather
+        # than imputed as zero.
+        known_columns[f"known_{column}"] = data[column]
     for column in dict.fromkeys(sanction_raw):
         data[column] = pd.to_numeric(data[column], errors="coerce")
-        lagged_columns[f"lag_{column}"] = data.groupby("asset", sort=False)[column].shift(1).fillna(0.0)
-    if lagged_columns:
+        # Release time is unknown, so an event dated t is only usable at t+1.
+        known_columns[f"known_{column}"] = data.groupby("asset", sort=False)[column].shift(1).fillna(0.0)
+    if known_columns:
         # Add the derived block in one operation: the daily panel contains
         # many GDELT diagnostics, and repeated insertion leaves pandas with a
         # fragmented frame (a performance warning, not a modelling change).
-        data = pd.concat([data, pd.DataFrame(lagged_columns, index=data.index)], axis=1)
+        data = pd.concat([data, pd.DataFrame(known_columns, index=data.index)], axis=1)
     for target in ("fwd1", "fwd5"):
         if target in data:
             data[target] = pd.to_numeric(data[target], errors="coerce")
     return data.sort_values(["asset", "date"]).reset_index(drop=True)
 
 
-def assert_lagged_features(features: Iterable[str]) -> None:
-    """Reject target/current-period fields before fitting any model."""
+def assert_known_features(features: Iterable[str]) -> None:
+    """Reject target/future or unprepared fields before fitting any model."""
     invalid = [
         str(column) for column in features
-        if not PRICE_LAG.fullmatch(str(column)) and not str(column).startswith("lag_")
+        if not PRICE_LAG.fullmatch(str(column)) and not str(column).startswith("known_")
     ]
     if invalid:
         future = [column for column in invalid if column.startswith("fwd") or column in {"ret", "target"}]
-        detail = "target/future" if future else "unlagged"
+        detail = "target/future" if future else "unprepared (not lagged to the forecast origin)"
         raise ValueError(
-            f"All evaluation features must be lagged; {detail} feature(s) found: "
+            f"All evaluation features must be known at the forecast origin (lagged); {detail} feature(s) found: "
             + ", ".join(invalid)
         )
 
@@ -201,7 +216,7 @@ def model_specs(panel: pd.DataFrame) -> dict[str, ModelSpec]:
         )),
     }
     for item in specs.values():
-        assert_lagged_features(item.features)
+        assert_known_features(item.features)
     return specs
 
 
@@ -293,12 +308,12 @@ def _add_fold_news_surprises(frame: pd.DataFrame) -> pd.DataFrame:
     """Build causal sector-tone surprises from data available at each forecast origin.
 
     The caller invokes this separately for each outer fold and only passes rows
-    through that fold's last test date.  ``lag_news_sector_tone`` already
-    represents the prior trading day's available news; the additional shift in
-    the baseline therefore uses only earlier source observations.
+    through that fold's last test date.  ``known_news_sector_tone`` is the news
+    available by the origin close; the baseline is shifted one session, so a
+    surprise compares today's tone with strictly earlier observations.
     """
     out = frame.sort_values("date").copy()
-    tone_name, count_name = "lag_news_sector_tone", "lag_news_sector_count"
+    tone_name, count_name = "known_news_sector_tone", "known_news_sector_count"
     if tone_name not in out or count_name not in out:
         return out
     tone = pd.to_numeric(out[tone_name], errors="coerce")
@@ -306,8 +321,8 @@ def _add_fold_news_surprises(frame: pd.DataFrame) -> pd.DataFrame:
     for window in (5, 10):
         baseline = tone.shift(1).rolling(window, min_periods=window).mean()
         surprise = tone - baseline
-        out[f"lag_news_sector_tone_surprise_{window}"] = surprise
-        out[f"lag_news_sector_intensity_{window}"] = surprise * np.log1p(count)
+        out[f"known_news_sector_tone_surprise_{window}"] = surprise
+        out[f"known_news_sector_intensity_{window}"] = surprise * np.log1p(count)
     return out
 
 
@@ -340,8 +355,8 @@ def _prediction_rows(data: pd.DataFrame, folds: list[Fold], specs: dict[str, Mod
                 fold_data = _add_fold_news_surprises(
                     asset_data.loc[asset_data["date"] <= fold.test_dates.max()]
                 )
-                coverage_gap = fold_data["lag_news_coverage_masked"].astype(bool) \
-                    if "lag_news_coverage_masked" in fold_data else pd.Series(False, index=fold_data.index)
+                coverage_gap = fold_data["known_news_coverage_masked"].astype(bool) \
+                    if "known_news_coverage_masked" in fold_data else pd.Series(False, index=fold_data.index)
                 # Keep a common sample for all active models for paired tests,
                 # while never treating a masked source outage as zero news.
                 clean = fold_data.loc[~coverage_gap].dropna(subset=[target, *static_features, *all_features]).copy()
@@ -355,7 +370,7 @@ def _prediction_rows(data: pd.DataFrame, folds: list[Fold], specs: dict[str, Mod
                 # Regime reporting reflects every included sanctions release.
                 # M2 remains asset-targeted because this field is not part of
                 # ``SANCTION_MODEL_FEATURES``.
-                event_source = test["lag_ev_sanctions_event_5d"] if "lag_ev_sanctions_event_5d" in test else pd.Series(0.0, index=test.index)
+                event_source = test["known_ev_sanctions_event_5d"] if "known_ev_sanctions_event_5d" in test else pd.Series(0.0, index=test.index)
                 event_week = pd.to_numeric(event_source, errors="coerce").fillna(0).gt(0)
                 for item in available:
                     prediction, probability, direction = _fit_predictions(

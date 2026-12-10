@@ -11,15 +11,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import evaluate as ev  # noqa: E402
 
 
-def synthetic_panel(n=260, signal=True, seed=7):
-    """One asset with an optional news signal available one session earlier."""
+def synthetic_panel(n=260, signal=True, seed=7, news_offset=0):
+    """One asset with an optional news signal.
+
+    ``news_offset=0`` plants news published before the origin close t that
+    predicts fwd1[t] (the t -> t+1 return); ``news_offset=-1`` plants a signal
+    from news that only appears *after* the origin (must not be usable).
+    """
     rng = np.random.default_rng(seed)
     dates = pd.bdate_range("2020-01-01", periods=n)
     news = rng.normal(size=n)
     noise = rng.normal(scale=0.01, size=n)
     target = noise.copy()
     if signal:
-        target[1:] += 0.05 * news[:-1]
+        target += 0.05 * np.roll(news, news_offset)
 
     data = pd.DataFrame(index=dates)
     data.index.name = "date"
@@ -30,8 +35,8 @@ def synthetic_panel(n=260, signal=True, seed=7):
         data[f"ret_lag{lag}"] = rng.normal(scale=0.01, size=n)
     data["fwd1"] = target
     data["fwd5"] = target + rng.normal(scale=0.002, size=n)
-    # These are raw same-date source features. The evaluator must lag them
-    # internally before modelling, so target[t] depends on news[t - 1].
+    # Gold-panel news on row t was published before close t, so the evaluator
+    # may use it at origin t; fwd1[t] is the following session's return.
     data["news_tone"] = news
     data["news_count"] = rng.poisson(10, size=n)
     data["sent"] = news
@@ -71,15 +76,44 @@ def test_walk_forward_splits_embargo_and_reserves_final_holdout():
     assert set(final[0].test_dates) == reserved
 
 
-def test_lagged_feature_guard_rejects_unlagged_predictors():
-    ev.assert_lagged_features(["ret_lag1", "ret_lag5", "lag_news_tone", "lag_ev_n"])
+def test_feature_guard_rejects_unprepared_predictors():
+    ev.assert_known_features(["ret_lag0", "ret_lag4", "known_news_tone", "known_ev_n"])
     with pytest.raises(ValueError, match="lagged"):
-        ev.assert_lagged_features(["ret_lag1", "news_tone"])
+        ev.assert_known_features(["ret_lag1", "news_tone"])
     with pytest.raises(ValueError, match="target|future"):
-        ev.assert_lagged_features(["ret_lag1", "fwd1"])
+        ev.assert_known_features(["ret_lag1", "fwd1"])
 
 
-def test_injected_lagged_news_signal_is_detected_and_leakage_checks_pass():
+def test_origin_features_use_close_t_prices_and_news_but_shift_sanctions():
+    """Regression (M-01): features were lagged twice, so h=1 used only t-1 data."""
+    panel = synthetic_panel(signal=False)
+    panel.loc[panel.index[100], "ev_tightening"] = 1.0
+    prepared = ev.prepare_evaluation_panel(panel)
+
+    assert np.allclose(prepared["ret_lag0"], prepared["ret"])
+    assert np.allclose(prepared["ret_lag1"].iloc[1:], prepared["ret"].iloc[:-1])
+    assert "ret_lag5" not in prepared.columns
+    assert np.allclose(prepared["known_news_sector_tone"], prepared["news_sector_tone"])
+    # Sanctions carry no release time: the event dated row 100 is first usable at row 101.
+    assert prepared.loc[100, "known_ev_tightening"] == 0.0
+    assert prepared.loc[101, "known_ev_tightening"] == 1.0
+    specs = ev.model_specs(prepared)
+    assert "ret_lag0" in specs["B1"].features
+
+
+def test_news_published_after_the_origin_is_not_exploitable():
+    result = ev.run_walk_forward(
+        synthetic_panel(signal=True, news_offset=-1, seed=11), initial_train=80, test_step=20,
+        embargo=5, final_holdout=20, bootstrap_reps=20, random_state=17,
+    )
+    metrics = result.metrics
+    b1 = metrics.query("horizon == 1 and model == 'B1' and status == 'ok'").iloc[0]
+    m1 = metrics.query("horizon == 1 and model == 'M1' and status == 'ok'").iloc[0]
+    assert m1["directional_accuracy"] <= b1["directional_accuracy"] + 0.15
+    assert m1["oos_r2"] <= b1["oos_r2"] + 0.20
+
+
+def test_injected_origin_news_signal_is_detected_and_leakage_checks_pass():
     result = ev.run_walk_forward(
         synthetic_panel(signal=True),
         initial_train=80,
@@ -137,7 +171,7 @@ def test_m3_combines_gdelt_and_sanctions_without_an_external_lexicon():
     assert set(statuses) == {"B0", "B1", "M1", "M2", "M3"}
 
 
-def test_lagged_news_coverage_gap_is_excluded_instead_of_zero_imputed():
+def test_news_coverage_gap_is_excluded_instead_of_zero_imputed():
     panel = synthetic_panel(signal=True)
     panel["news_coverage_masked"] = False
     panel.loc[panel.index[110:116], "news_coverage_masked"] = True
@@ -147,9 +181,9 @@ def test_lagged_news_coverage_gap_is_excluded_instead_of_zero_imputed():
     ]] = np.nan
 
     prepared = ev.prepare_evaluation_panel(panel)
-    masked_prediction_dates = set(prepared.loc[prepared["lag_news_coverage_masked"], "date"])
+    masked_prediction_dates = set(prepared.loc[prepared["known_news_coverage_masked"], "date"])
     assert masked_prediction_dates
-    assert prepared.loc[prepared["lag_news_coverage_masked"], "lag_news_tone"].isna().all()
+    assert prepared.loc[prepared["known_news_coverage_masked"], "known_news_tone"].isna().all()
 
     result = ev.run_walk_forward(
         panel, initial_train=80, test_step=20, embargo=5, final_holdout=20,
@@ -169,19 +203,19 @@ def test_regime_metrics_use_included_release_weeks_without_expanding_m2_features
 
     assert {"sanctions_event_week", "non_event_week"} <= set(result.regime_metrics["regime"])
     m2 = ev.model_specs(ev.prepare_evaluation_panel(panel))["M2"]
-    assert "lag_ev_sanctions_event_5d" not in m2.features
+    assert "known_ev_sanctions_event_5d" not in m2.features
 
 
 def test_fold_local_news_surprises_do_not_change_when_future_news_changes():
     prepared = ev.prepare_evaluation_panel(synthetic_panel(signal=True))
     base = ev._add_fold_news_surprises(prepared)
     changed = prepared.copy()
-    changed.loc[changed.index[40]:, "lag_news_sector_tone"] += 100.0
+    changed.loc[changed.index[40]:, "known_news_sector_tone"] += 100.0
     changed = ev._add_fold_news_surprises(changed)
 
     columns = [
-        "lag_news_sector_tone_surprise_5", "lag_news_sector_tone_surprise_10",
-        "lag_news_sector_intensity_5", "lag_news_sector_intensity_10",
+        "known_news_sector_tone_surprise_5", "known_news_sector_tone_surprise_10",
+        "known_news_sector_intensity_5", "known_news_sector_intensity_10",
     ]
     pd.testing.assert_frame_equal(base.loc[:39, columns], changed.loc[:39, columns])
 
