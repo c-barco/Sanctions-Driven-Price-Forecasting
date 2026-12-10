@@ -9,11 +9,30 @@ from __future__ import annotations
 from datetime import date, timedelta
 from pathlib import Path
 
+import os
+
 import yaml
 
 
 PACKAGE_ROOT = Path(__file__).resolve().parent
-ROOT = PACKAGE_ROOT.parent
+
+
+def _find_root() -> Path:
+    """Repository root: ``$SANCTIONS_FORECASTING_ROOT`` or the nearest parent
+    directory of this module that contains ``config/config.yaml``."""
+    override = os.environ.get("SANCTIONS_FORECASTING_ROOT")
+    if override:
+        return Path(override).resolve()
+    for candidate in (PACKAGE_ROOT, *PACKAGE_ROOT.parents):
+        if (candidate / "config" / "config.yaml").is_file():
+            return candidate
+    raise FileNotFoundError(
+        "Could not locate config/config.yaml above "
+        f"{PACKAGE_ROOT}; set SANCTIONS_FORECASTING_ROOT to the repository root."
+    )
+
+
+ROOT = _find_root()
 SETTINGS_FILE = ROOT / "config" / "config.yaml"
 
 
@@ -47,21 +66,32 @@ MANUAL_NEWS = DATA_MANUAL / "Data_news.parquet"
 EU_CALENDAR = DATA_MANUAL / "eu_events_manual.csv"
 EU_CALENDAR_CANDIDATES = DATA_STAGING / "eu_events_candidates.csv"
 BRONZE_WEB = DATA_BRONZE / "web"
+BRONZE_OFAC_LISTING = BRONZE_WEB / "ofac" / "listing"
+BRONZE_OFAC_ACTIONS = BRONZE_WEB / "ofac" / "actions"
+BRONZE_EU_LISTING = BRONZE_WEB / "eu" / "listing"
 SILVER_PRICES = DATA_SILVER / "prices" / "prices_clean.csv"
 SILVER_RETURNS = DATA_SILVER / "prices" / "returns.csv"
 SILVER_NEWS = DATA_SILVER / "news" / "gdelt_articles.csv"
 SILVER_SANCTIONS = DATA_SILVER / "sanctions"
+SILVER_EVENTS = SILVER_SANCTIONS / "sanctions_events.csv"
+SILVER_EVENTS_RELEVANT = SILVER_SANCTIONS / "sanctions_events_relevant.csv"
+SILVER_EVENTS_ALIGNED = SILVER_SANCTIONS / "events_aligned.csv"
 GOLD_NEWS = DATA_GOLD / "news" / "news_daily.csv"
 GOLD_NEWS_META = DATA_GOLD / "news" / "news_daily.meta.json"   # input fingerprint
 GOLD_FEATURES = DATA_GOLD / "features"
+GOLD_PANEL = GOLD_FEATURES / "market_news_sanctions_panel.csv"
 GOLD_EVENT_STUDY = DATA_GOLD / "event_study"
+GOLD_EVENT_STUDY_CARS = GOLD_EVENT_STUDY / "event_study_cars.csv"
+GOLD_EVENT_STUDY_SUMMARY = GOLD_EVENT_STUDY / "event_study_summary.csv"
+GOLD_EVENT_STUDY_BY_SECTOR = GOLD_EVENT_STUDY / "event_study_by_sector.csv"
 GOLD_QUALITY = DATA_GOLD / "quality"
+GOLD_PRICE_AUDIT = GOLD_QUALITY / "price_audit.csv"
+GOLD_PRICE_COVERAGE = GOLD_QUALITY / "price_coverage.csv"
+GOLD_NEWS_COVERAGE = GOLD_QUALITY / "news_coverage.csv"
+GOLD_EVENT_COVERAGE = GOLD_QUALITY / "sanctions_event_coverage.csv"
 
-# Compatibility aliases for the scraping modules.  New code should use the
-# explicit layer path above rather than a generic "raw" or "processed" name.
-DATA_RAW = DATA_BRONZE
-DATA_PROCESSED = DATA_SILVER
-OUTPUTS = DATA_GOLD
+# Published, tracked evaluation outputs (written only by run_evaluation.py).
+RESULTS = ROOT / "results"
 
 # --------------------------------------------------------------------------
 # Analysis period and prices
@@ -129,9 +159,6 @@ SANCTIONS_ASSET_SECTORS = {
     for asset, sectors in (SANCTIONS.get("asset_sectors", {}) or {}).items()
 }
 
-# Kept as a compatibility fallback for externally supplied daily sentiment.
-SENTIMENT_FILE = GOLD_NEWS
-
 # --------------------------------------------------------------------------
 # Event study
 # --------------------------------------------------------------------------
@@ -171,6 +198,3 @@ HORIZONS = [1, 5]
 # --------------------------------------------------------------------------
 USER_AGENT = "UniversityResearchProject/0.1 (student project; contact: claudia.barco.nunez@hof-university.de)"
 REQUEST_DELAY_SECONDS = 1.0
-# Legacy one-page supplement for the main pipeline. Use
-# ``update_eu_calendar.py`` for paginated candidate discovery and review.
-COUNCIL_PAGES: list[str] = []

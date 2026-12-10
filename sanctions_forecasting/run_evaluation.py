@@ -25,10 +25,10 @@ import evaluate
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--panel", type=Path, default=config.GOLD_FEATURES / "market_news_sanctions_panel.csv")
-    parser.add_argument("--event-study", type=Path, default=config.GOLD_EVENT_STUDY / "event_study_summary.csv",
+    parser.add_argument("--panel", type=Path, default=config.GOLD_PANEL)
+    parser.add_argument("--event-study", type=Path, default=config.GOLD_EVENT_STUDY_SUMMARY,
                         help="gold event-study summary written by run_pipeline.py, exported unchanged")
-    parser.add_argument("--output-dir", type=Path, default=config.ROOT / "results")
+    parser.add_argument("--output-dir", type=Path, default=config.RESULTS)
     parser.add_argument("--initial-train", type=int, default=504, help="initial expanding training window in dates")
     parser.add_argument("--test-step", type=int, default=21, help="OOS dates evaluated per walk-forward fold")
     parser.add_argument("--embargo", type=int, default=5, help="purged dates between each train/test boundary")

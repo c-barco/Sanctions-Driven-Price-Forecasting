@@ -114,7 +114,7 @@ def _prepare_news(inputs: list[Path], refresh: bool, log: logging.Logger, start,
             f"{pd.Timestamp(end).date()}."
         )
     config.GOLD_QUALITY.mkdir(parents=True, exist_ok=True)
-    audit.to_csv(config.GOLD_QUALITY / "news_coverage.csv", index=False)
+    audit.to_csv(config.GOLD_NEWS_COVERAGE, index=False)
     log.info("   news coverage: %s through %s (%d days with articles; %d masked outage days)",
              audit.loc[0, "first_news_date"], audit.loc[0, "last_news_date"], audit.loc[0, "days_with_news"],
              audit.loc[0, "masked_coverage_days"])
@@ -182,16 +182,16 @@ def main() -> None:
                                 offline=args.offline)
     px.write_silver_prices(prices)
     config.GOLD_QUALITY.mkdir(parents=True, exist_ok=True)
-    px.audit_prices(prices).to_csv(config.GOLD_QUALITY / "price_audit.csv", index=False)
+    px.audit_prices(prices).to_csv(config.GOLD_PRICE_AUDIT, index=False)
     configured_assets = [asset for group in config.ASSETS.values() for asset in group]
     coverage = px.price_coverage(prices, configured_assets, start, end)
-    coverage.to_csv(config.GOLD_QUALITY / "price_coverage.csv", index=False)
+    coverage.to_csv(config.GOLD_PRICE_COVERAGE, index=False)
     invalid_assets = coverage.loc[~coverage["usable"], "asset"].tolist()
     if invalid_assets and not args.allow_incomplete_prices:
         raise SystemExit(
             "Price-quality gate failed for " + ", ".join(invalid_assets) + ". "
             "Repair the source or explicitly rerun with --allow-incomplete-prices to exclude them. "
-            f"See {config.GOLD_QUALITY / 'price_coverage.csv'}."
+            f"See {config.GOLD_PRICE_COVERAGE}."
         )
     if invalid_assets:
         log.warning("Excluding incomplete price series by explicit opt-out: %s", ", ".join(invalid_assets))
@@ -211,7 +211,7 @@ def main() -> None:
     # 3. Sanctions events: cached source HTML lives in bronze/web; standardised
     # event tables live in silver/sanctions.
     log.info("3/6 sanctions events")
-    saved = config.SILVER_SANCTIONS / "sanctions_events.csv"
+    saved = config.SILVER_EVENTS
     if args.use_saved_events:
         events = load_saved_events(saved)
     else:
@@ -220,11 +220,11 @@ def main() -> None:
         saved.parent.mkdir(parents=True, exist_ok=True)
         events.to_csv(saved, index=False)
     relevant = ev.filter_relevant(events)
-    relevant.to_csv(config.SILVER_SANCTIONS / "sanctions_events_relevant.csv", index=False)
+    relevant.to_csv(config.SILVER_EVENTS_RELEVANT, index=False)
     counts = relevant["authority"].value_counts().to_dict() if not relevant.empty else {}
     log.info("   %d events, %d relevant (%s)", len(events), len(relevant), counts)
     event_audit = ev.audit_event_coverage(relevant, start, end)
-    event_audit.to_csv(config.GOLD_QUALITY / "sanctions_event_coverage.csv", index=False)
+    event_audit.to_csv(config.GOLD_EVENT_COVERAGE, index=False)
     for row in event_audit.itertuples(index=False):
         if row.relevant_events == 0 or row.days_from_last_event_to_end is None or row.days_from_last_event_to_end > 180:
             log.warning(
@@ -235,17 +235,17 @@ def main() -> None:
     # 4. Asset-specific event dates are silver, since exchange calendars vary.
     log.info("4/6 align events to trading days")
     aligned = ev.align_events(relevant, analysis_prices, assets)
-    aligned.to_csv(config.SILVER_SANCTIONS / "events_aligned.csv", index=False)
+    aligned.to_csv(config.SILVER_EVENTS_ALIGNED, index=False)
 
     # 5. Gold event-study tables.
     log.info("5/6 event study")
     config.GOLD_EVENT_STUDY.mkdir(parents=True, exist_ok=True)
     cars = es.attach_event_info(es.run_event_study(aligned, analysis_prices), relevant)
-    cars.to_csv(config.GOLD_EVENT_STUDY / "event_study_cars.csv", index=False)
+    cars.to_csv(config.GOLD_EVENT_STUDY_CARS, index=False)
     if not cars.empty:
-        es.summarize_cars(cars).to_csv(config.GOLD_EVENT_STUDY / "event_study_summary.csv", index=False)
+        es.summarize_cars(cars).to_csv(config.GOLD_EVENT_STUDY_SUMMARY, index=False)
         es.summarize_cars(es.explode_sectors(cars), by=("asset", "sector", "direction", "window")) \
-            .to_csv(config.GOLD_EVENT_STUDY / "event_study_by_sector.csv", index=False)
+            .to_csv(config.GOLD_EVENT_STUDY_BY_SECTOR, index=False)
 
     # 6. Gold modelling panel. Models are evaluated only by run_evaluation.py
     # (expanding walk-forward folds); the former single-split ablation was
@@ -254,7 +254,7 @@ def main() -> None:
     event_features = aligned.merge(relevant, on="event_id")
     panel = fm.build_panel(analysis_prices, event_features, news_features, start, end)
     config.GOLD_FEATURES.mkdir(parents=True, exist_ok=True)
-    panel.to_csv(config.GOLD_FEATURES / "market_news_sanctions_panel.csv")
+    panel.to_csv(config.GOLD_PANEL)
 
     pd.set_option("display.width", 200, "display.max_columns", 20)
     print("\nEvents per direction:\n", relevant["direction"].value_counts().to_string())

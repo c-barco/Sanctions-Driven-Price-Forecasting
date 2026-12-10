@@ -399,3 +399,11 @@ def test_weekend_news_combines_counts_sources_and_averages_correctly():
     assert monday["news_word_count"] == 600
     assert monday["news_tone"] == pytest.approx(1.0)          # (1*4 + 3*0) / 4
     assert monday["news_defence_tone"] == pytest.approx(2.0)  # only Saturday had defence articles
+
+
+def test_repository_root_is_found_from_config_yaml_or_environment(tmp_path, monkeypatch):
+    """m-13: ROOT must not depend on how deep config.py sits in the package."""
+    assert (config.ROOT / "config" / "config.yaml").is_file()
+    assert config.RESULTS == config.ROOT / "results"
+    monkeypatch.setenv("SANCTIONS_FORECASTING_ROOT", str(tmp_path))
+    assert config._find_root() == tmp_path.resolve()

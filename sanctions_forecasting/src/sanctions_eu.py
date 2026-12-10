@@ -172,7 +172,7 @@ def discover_council_sanctions(start, end, refresh: bool = False,
     def fetch_page(page: int) -> str:
         return fetch_cached(
             council_sanctions_listing_url(page),
-            config.BRONZE_WEB / "eu" / "listing" / f"sanctions_{page:04d}.html",
+            config.BRONZE_EU_LISTING / f"sanctions_{page:04d}.html",
             refresh=refresh,
         )
 

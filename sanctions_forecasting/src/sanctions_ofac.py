@@ -101,13 +101,13 @@ def parse_action_page(html: str) -> dict:
 
 # --------------------------------------------------------------- crawling --
 def _get_page(p: int, refresh: bool = False) -> list[dict]:
-    html = fetch_cached(LIST_URL, config.BRONZE_WEB / "ofac" / "listing" / f"page_{p:04d}.html",
+    html = fetch_cached(LIST_URL, config.BRONZE_OFAC_LISTING / f"page_{p:04d}.html",
                         params={"page": p}, refresh=refresh)
     return parse_listing(html)
 
 
 def _last_page(refresh: bool = False) -> int:
-    html = fetch_cached(LIST_URL, config.BRONZE_WEB / "ofac" / "listing" / "page_0000.html",
+    html = fetch_cached(LIST_URL, config.BRONZE_OFAC_LISTING / "page_0000.html",
                         params={"page": 0}, refresh=refresh)
     return last_page_index(html)
 
@@ -159,7 +159,7 @@ def scrape_ofac(start, end, deep: bool = False, refresh: bool = False) -> pd.Dat
         extra = []
         for url in df["url"]:
             name = url.rstrip("/").split("/")[-1]
-            html = fetch_cached(url, config.BRONZE_WEB / "ofac" / "actions" / f"{name}.html", refresh=refresh)
+            html = fetch_cached(url, config.BRONZE_OFAC_ACTIONS / f"{name}.html", refresh=refresh)
             extra.append(parse_action_page(html))
         df = pd.concat([df.reset_index(drop=True), pd.DataFrame(extra)], axis=1)
 
