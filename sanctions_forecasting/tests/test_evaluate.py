@@ -256,3 +256,31 @@ def test_shuffle_check_tolerance_scales_with_sample_size_and_overlap():
     assert h1 == pytest.approx(3 * 0.5 / np.sqrt(480))
     assert h5 == pytest.approx(3 * 0.5 / np.sqrt(96))
     assert h1 < 0.10 < h5
+
+
+def test_training_rows_are_purged_when_their_target_spans_the_test_start():
+    """Regression (m-06): RHM's 5-session target can cross more than the
+    5-date embargo around its own holidays."""
+    dates = pd.DatetimeIndex(pd.to_datetime([
+        "2024-12-18", "2024-12-19", "2024-12-20", "2024-12-23", "2024-12-27",
+        "2024-12-30", "2025-01-02", "2025-01-03", "2025-01-06",
+    ]))
+    rows = pd.DataFrame({"date": dates})
+    target_end = rows["date"].shift(-5)
+    train = rows.iloc[:4]
+    kept = ev.purge_overlapping_training_rows(train, target_end, pd.Timestamp("2025-01-02"))
+    # Row 0's target ends on 2024-12-30 (before test start); rows 1-3 end on or after 2025-01-02.
+    assert kept["date"].tolist() == [pd.Timestamp("2024-12-18")]
+
+
+def test_significance_uses_one_holm_family_and_no_mcnemar_for_overlapping_targets():
+    """Regression (M-05)."""
+    result = ev.run_walk_forward(
+        synthetic_panel(signal=True), initial_train=80, test_step=20, embargo=5,
+        final_holdout=20, bootstrap_reps=10, random_state=3,
+    )
+    tests = ev.significance_tests(result.predictions, bootstrap_reps=10)
+    assert "mcnemar_exact" not in set(tests.loc[tests["horizon"] == 5, "test"])
+    assert "mcnemar_exact" in set(tests.loc[tests["horizon"] == 1, "test"])
+    assert tests["holm_family_size"].nunique() == 1
+    assert tests["holm_family_size"].iloc[0] == tests["p_value"].notna().sum()

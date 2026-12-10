@@ -285,9 +285,13 @@ def _fit_predictions(train: pd.DataFrame, test: pd.DataFrame, target: str, spec:
     # chronological inner folds. This gives weak/high-dimensional news inputs
     # a strong shrinkage path without exposing any outer-test returns.
     inner_splits = min(4, max(2, len(train) // 80))
+    # An h-session target overlaps the next h-1 rows, so the inner validation
+    # blocks skip that many rows after each inner training window.
+    horizon = int(target.removeprefix("fwd")) if target.removeprefix("fwd").isdigit() else 1
     if len(train) >= 40 and inner_splits >= 2:
         regressor = make_pipeline(
-            StandardScaler(), RidgeCV(alphas=RIDGE_ALPHAS, cv=TimeSeriesSplit(n_splits=inner_splits))
+            StandardScaler(),
+            RidgeCV(alphas=RIDGE_ALPHAS, cv=TimeSeriesSplit(n_splits=inner_splits, gap=max(horizon - 1, 0))),
         )
     else:
         regressor = make_pipeline(StandardScaler(), Ridge(alpha=float(RIDGE_ALPHAS[-1])))
@@ -326,6 +330,19 @@ def _add_fold_news_surprises(frame: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def purge_overlapping_training_rows(train: pd.DataFrame, target_end: pd.Series,
+                                    test_start: pd.Timestamp) -> pd.DataFrame:
+    """Drop training rows whose target is still being realised at ``test_start``.
+
+    The date-level embargo counts union-calendar dates; an asset's h-session
+    target can span more of them around its own holidays. Purging on each
+    row's own target end date keeps every training label strictly earlier
+    than the first test date.
+    """
+    ends = pd.to_datetime(target_end.reindex(train.index))
+    return train.loc[ends.notna() & (ends < pd.Timestamp(test_start))]
+
+
 def _static_input_features(features: Iterable[str]) -> set[str]:
     """Return saved-panel columns required before fold-local news engineering."""
     dynamic = set(GDELT_DYNAMIC_FEATURES)
@@ -345,6 +362,8 @@ def _prediction_rows(data: pd.DataFrame, folds: list[Fold], specs: dict[str, Mod
     for asset, asset_data in data.groupby("asset", sort=True):
         asset_data = asset_data.sort_values("date").copy()
         for horizon in horizons:
+            # Date on which each row's h-session target is fully realised.
+            target_end = asset_data["date"].shift(-int(horizon))
             target = f"fwd{horizon}"
             if target not in asset_data:
                 continue
@@ -360,8 +379,10 @@ def _prediction_rows(data: pd.DataFrame, folds: list[Fold], specs: dict[str, Mod
                 # Keep a common sample for all active models for paired tests,
                 # while never treating a masked source outage as zero news.
                 clean = fold_data.loc[~coverage_gap].dropna(subset=[target, *static_features, *all_features]).copy()
-                train = clean.loc[clean["date"].isin(fold.train_dates)]
                 test = clean.loc[clean["date"].isin(fold.test_dates)]
+                train = purge_overlapping_training_rows(
+                    clean.loc[clean["date"].isin(fold.train_dates)], target_end, fold.test_dates.min()
+                )
                 if len(train) < 20 or len(test) < 2:
                     continue
                 historical_mean = float(train[target].mean())
@@ -693,7 +714,10 @@ def holm_adjust(p_values: pd.Series) -> pd.Series:
 
 def significance_tests(predictions: pd.DataFrame, bootstrap_reps: int = 500,
                        block_size: int = 5, random_state: int = 42) -> pd.DataFrame:
-    """Run DM, Clark--West, McNemar, bootstrap, and Holm tests versus B1."""
+    """Run DM, Clark--West, McNemar (h=1 only), bootstrap, and Holm tests versus B1.
+
+    Holm's correction is applied across the full grid of tests in each split.
+    """
     if predictions.empty or "B1" not in set(predictions["model"]):
         return pd.DataFrame()
     key_columns = ["asset", "horizon", "date", "fold", "split"]
@@ -720,11 +744,12 @@ def significance_tests(predictions: pd.DataFrame, bootstrap_reps: int = 500,
             dm_stat, dm_p = diebold_mariano(loss_difference, int(horizon))
             b1_correct = paired["actual_direction"].to_numpy() == paired["b1_direction"].to_numpy()
             candidate_correct = paired["actual_direction"].to_numpy() == paired["candidate_direction"].to_numpy()
-            mc_stat, mc_p = mcnemar_test(b1_correct, candidate_correct)
-            tests = [
-                ("diebold_mariano_hac_harvey", dm_stat, dm_p, "two-sided"),
-                ("mcnemar_exact", mc_stat, mc_p, "two-sided"),
-            ]
+            tests = [("diebold_mariano_hac_harvey", dm_stat, dm_p, "two-sided")]
+            # McNemar assumes independent pairs; overlapping h>1 targets are
+            # serially dependent, so the exact test would overstate evidence.
+            if int(horizon) == 1:
+                mc_stat, mc_p = mcnemar_test(b1_correct, candidate_correct)
+                tests.append(("mcnemar_exact", mc_stat, mc_p, "two-sided"))
             if model in {"M1", "M2", "M3"}:
                 cw_stat, cw_p = clark_west(
                     b1_error, candidate_error, paired["b1_prediction"], paired["candidate_prediction"], int(horizon)
@@ -749,12 +774,17 @@ def significance_tests(predictions: pd.DataFrame, bootstrap_reps: int = 500,
     output = pd.DataFrame(rows)
     if output.empty:
         return output
+    # One family per split: every asset x horizon x model x test comparison.
+    # (Correcting only across the seven assets of one model/horizon/test let
+    # chance rejections through when 150+ tests are reported together.)
     output["p_holm"] = np.nan
     output["holm_reject_0_05"] = False
-    for _, indices in output.groupby(["model", "horizon", "split", "test"]).groups.items():
+    output["holm_family_size"] = 0
+    for _, indices in output.groupby("split").groups.items():
         adjusted = holm_adjust(output.loc[indices, "p_value"])
         output.loc[indices, "p_holm"] = adjusted
         output.loc[indices, "holm_reject_0_05"] = adjusted.lt(0.05)
+        output.loc[indices, "holm_family_size"] = int(output.loc[indices, "p_value"].notna().sum())
     return output.sort_values(["split", "horizon", "model", "test", "asset"]).reset_index(drop=True)
 
 
