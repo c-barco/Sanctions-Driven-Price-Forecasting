@@ -21,7 +21,7 @@ A Python-based project exploring the impact of financial news sentiment and econ
 ## Pipeline
 
 The runnable pipeline and its data contract are documented in
-[`sanctions_forecasting/PIPELINE.md`](sanctions_forecasting/PIPELINE.md). The
+[`docs/PIPELINE.md`](docs/PIPELINE.md). The
 analysis dates, configured instrument universe, Yahoo symbols, and GDELT
 filters are configured in [`config/config.yaml`](config/config.yaml).
 

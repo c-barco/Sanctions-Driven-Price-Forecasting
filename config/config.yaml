@@ -49,7 +49,7 @@ benchmarks:
   SPY: "SPY"
   "^STOXX50E": "^STOXX50E"
 
-# The BigQuery query in src/DM&ML_Prueba1_un_mes.ipynb applies these filters.
+# The BigQuery query in notebooks/02_gdelt_pilot_2022_03.ipynb applies these filters.
 # Put one or more exported GDELT CSV files in data/bronze/news/gdelt/.
 news:
   timezone: "America/New_York"

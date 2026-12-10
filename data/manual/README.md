@@ -17,8 +17,8 @@ news fallback when `data/bronze/news/gdelt/` contains no raw CSV export.
 
 The pipeline reapplies the configured source whitelist, minimum word count,
 URL de-duplication, and New York market-close rule before writing silver and
-gold news tables. See `sanctions_forecasting/src/news.py` and
-`sanctions_forecasting/PIPELINE.md`.
+gold news tables. See `sanctions_forecasting/news.py` and
+`docs/PIPELINE.md`.
 
 ## `eu_events_manual.csv`
 
@@ -27,7 +27,7 @@ review note for each material event. The pipeline emits
 `data/gold/quality/sanctions_event_coverage.csv` to expose date, source, and
 metadata gaps; it cannot infer missing historical events.
 
-Use `python sanctions_forecasting/update_eu_calendar.py` to generate
+Use `python scripts/update_eu_calendar.py` to generate
 `eu_events_candidates.csv` from the official Council sanctions listing. The
 candidate file is review-only (`include=0`, `review_status=needs_review`).
 Only explicitly approved, source-backed rows are merged into this calendar.

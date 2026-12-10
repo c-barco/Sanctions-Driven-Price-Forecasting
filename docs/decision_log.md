@@ -16,7 +16,7 @@ returns and commodity prices.
 **Implementation.** The end-to-end pipeline creates event-study outputs and an
 ablation comparison of price-only, sanctions, and (when available) sentiment
 features. See [README.md](README.md) and
-[run_pipeline.py](sanctions_forecasting/run_pipeline.py).
+[run_pipeline.py](../sanctions_forecasting/cli/run_pipeline.py).
 
 ### DL-002 - Configure the analysis period outside the code
 
@@ -28,7 +28,7 @@ history before it and 20 calendar days after it.
 return lags; the forward buffer supports one- and five-day targets. Keeping the
 period in a versioned configuration makes a future study-window change explicit.
 See [config/config.yaml](config/config.yaml) and
-[PIPELINE.md](sanctions_forecasting/PIPELINE.md).
+[PIPELINE.md](PIPELINE.md).
 
 ### DL-003 - Keep judgement calls in one configuration file
 
@@ -52,7 +52,7 @@ constant-mean model for commodity futures.
 not provide usable coverage. Commodity futures do not have an obvious
 equity-market benchmark, while the German equity is compared with its regional market. See
 [config/config.yaml](config/config.yaml) and
-[event_study.py](sanctions_forecasting/src/event_study.py).
+[event_study.py](../sanctions_forecasting/event_study.py).
 
 ### DL-005 - Use cached adjusted-close prices and audit their quality
 
@@ -63,7 +63,7 @@ instruments from the canonical price table.
 
 **Rationale.** Cached inputs make reruns stable even if the upstream provider
 changes historical data. A refresh is explicit, and the audit exposes suspect
-series before modelling. See [prices.py](sanctions_forecasting/src/prices.py).
+series before modelling. See [prices.py](../sanctions_forecasting/prices.py).
 
 ### DL-006 - Build a standardised, relevance-filtered sanctions calendar
 
@@ -75,8 +75,8 @@ keywords.
 
 **Rationale.** The analysis is designed to focus on announcements plausibly
 capable of moving the selected defence and commodity assets. See
-[events.py](sanctions_forecasting/src/events.py) and
-[config.py](sanctions_forecasting/config.py).
+[events.py](../sanctions_forecasting/events.py) and
+[config.py](../sanctions_forecasting/config.py).
 
 ### DL-007 - Prefer legally meaningful announcement dates
 
@@ -87,9 +87,9 @@ Do not date EU events from the consolidated list or EU Sanctions Map.
 
 **Rationale.** The latter sources can lag the underlying announcement or legal
 act. The manual calendar also preserves source URLs and review notes. See
-[sanctions_ofac.py](sanctions_forecasting/src/sanctions_ofac.py),
-[sanctions_eu.py](sanctions_forecasting/src/sanctions_eu.py), and
-[PIPELINE.md](sanctions_forecasting/PIPELINE.md).
+[sanctions_ofac.py](../sanctions_forecasting/sanctions_ofac.py),
+[sanctions_eu.py](../sanctions_forecasting/sanctions_eu.py), and
+[PIPELINE.md](PIPELINE.md).
 
 ### DL-008 - Prevent timing leakage using asset-specific trading calendars
 
@@ -100,8 +100,8 @@ date by default; retain an `AFTER_CLOSE` switch for sensitivity analysis.
 **Rationale.** Assets trade on different exchanges and calendars. Rolling
 weekend and holiday events forward, rather than backward, avoids using
 information before it would have been observable. See
-[events.py](sanctions_forecasting/src/events.py) and
-[config.py](sanctions_forecasting/config.py).
+[events.py](../sanctions_forecasting/events.py) and
+[config.py](../sanctions_forecasting/config.py).
 
 ### DL-009 - Use an event-study design that separates anticipation and reaction
 
@@ -112,8 +112,8 @@ once in summary statistics.
 
 **Rationale.** The windows expose anticipation, immediate reaction, and roughly
 one trading week, while de-duplication avoids overstating evidence from
-clustered events. See [config.py](sanctions_forecasting/config.py) and
-[event_study.py](sanctions_forecasting/src/event_study.py).
+clustered events. See [config.py](../sanctions_forecasting/config.py) and
+[event_study.py](../sanctions_forecasting/event_study.py).
 
 ### DL-010 - Evaluate predictive value chronologically
 
@@ -127,8 +127,8 @@ day's close; a chronological split and embargo limit look-ahead leakage from
 overlapping targets. GDELT's processing timestamps are converted to New York
 time; after-close and non-trading-day news are moved forward before modelling.
 See
-[features_models.py](sanctions_forecasting/src/features_models.py) and
-[config.py](sanctions_forecasting/config.py).
+[features_models.py](../sanctions_forecasting/features_models.py) and
+[config.py](../sanctions_forecasting/config.py).
 
 ### DL-011 - Prioritise reproducibility and offline verification
 
@@ -138,9 +138,9 @@ modelling logic using offline synthetic smoke tests.
 
 **Rationale.** The pipeline remains testable without network access and avoids
 unnecessarily repeated requests. Live source parsers still require a first-run
-spot check. See [utils.py](sanctions_forecasting/src/utils.py),
-[test_smoke.py](sanctions_forecasting/tests/test_smoke.py), and
-[PIPELINE.md](sanctions_forecasting/PIPELINE.md).
+spot check. See [utils.py](../sanctions_forecasting/utils.py),
+[test_smoke.py](../tests/test_smoke.py), and
+[PIPELINE.md](PIPELINE.md).
 
 ### DL-012 - Use the prepared GDELT Parquet input when raw exports are absent
 
@@ -153,8 +153,8 @@ source, word-count, de-duplication, and market-close rules.
 and allows the news hypothesis to run without an untracked BigQuery export.
 It does not retain every raw theme flag, so missing flags are reported and
 omitted rather than inferred. See
-[news.py](sanctions_forecasting/src/news.py) and
-[PIPELINE.md](sanctions_forecasting/PIPELINE.md).
+[news.py](../sanctions_forecasting/news.py) and
+[PIPELINE.md](PIPELINE.md).
 
 ### DL-013 - Fail visibly on incomplete modelling inputs
 
@@ -167,9 +167,9 @@ opt-outs label diagnostic partial runs.
 unavailable feature into a zero. This exposed the unusable `TTF_GAS` series,
 which was subsequently removed, and keeps EU calendar gaps visible for repair.
 See
-[prices.py](sanctions_forecasting/src/prices.py),
-[events.py](sanctions_forecasting/src/events.py), and
-[run_pipeline.py](sanctions_forecasting/run_pipeline.py).
+[prices.py](../sanctions_forecasting/prices.py),
+[events.py](../sanctions_forecasting/events.py), and
+[run_pipeline.py](../sanctions_forecasting/cli/run_pipeline.py).
 
 ### DL-014 - Discover EU events separately and merge only reviewed rows
 
@@ -182,8 +182,8 @@ sanctions listing into a review-only candidate CSV. Only rows a reviewer marks
 but title-only automation cannot establish research classification, materiality,
 or event timing. Keeping discovery separate from the approved calendar protects
 the event study from unreviewed false positives. See
-[update_eu_calendar.py](sanctions_forecasting/update_eu_calendar.py) and
-[sanctions_eu.py](sanctions_forecasting/src/sanctions_eu.py).
+[update_eu_calendar.py](../sanctions_forecasting/cli/update_eu_calendar.py) and
+[sanctions_eu.py](../sanctions_forecasting/sanctions_eu.py).
 
 ## Constraints and decisions still to make
 

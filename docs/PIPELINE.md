@@ -2,7 +2,7 @@
 
 The pipeline tests whether GDELT news and OFAC/EU sanctions improve short-horizon forecasts for the retained defence and commodity instruments. It uses a bronze/silver/gold layout so source material, cleaning rules, and model-ready data are not mixed together.
 
-![Architecture](../reports/figures/checks/architecture.png)
+![Architecture](img/architecture.png)
 
 ## Configure the analysis first
 
@@ -70,13 +70,13 @@ python -m venv .venv
 pip install -r requirements.txt
 
 # Obtain the entire buffered price range implied by config/config.yaml.
-python sanctions_forecasting/download_prices.py
+python scripts/download_prices.py
 
 # Build silver/gold data and models using the configured analysis dates.
-python sanctions_forecasting/run_pipeline.py
+python scripts/run_pipeline.py
 
 # Offline checks.
-python -m pytest sanctions_forecasting/tests -q
+python -m pytest -q
 ```
 
 The normal run stops if a configured price series fails the coverage gate or if
@@ -89,14 +89,14 @@ available only for a future, explicitly documented diagnostic exclusion.
 Useful pipeline modes:
 
 ```bash
-python sanctions_forecasting/run_pipeline.py --deep
-python sanctions_forecasting/run_pipeline.py --skip-ofac
-python sanctions_forecasting/run_pipeline.py --use-saved-events
-python sanctions_forecasting/run_pipeline.py --refresh-prices
-python sanctions_forecasting/run_pipeline.py --refresh-news
-python sanctions_forecasting/run_pipeline.py --refresh-web
-python sanctions_forecasting/run_pipeline.py --allow-no-news
-python sanctions_forecasting/run_pipeline.py --allow-incomplete-prices
+python scripts/run_pipeline.py --deep
+python scripts/run_pipeline.py --skip-ofac
+python scripts/run_pipeline.py --use-saved-events
+python scripts/run_pipeline.py --refresh-prices
+python scripts/run_pipeline.py --refresh-news
+python scripts/run_pipeline.py --refresh-web
+python scripts/run_pipeline.py --allow-no-news
+python scripts/run_pipeline.py --allow-incomplete-prices
 ```
 
 Before the first OFAC/Council scrape, replace the placeholder contact address in `sanctions_forecasting/config.py`'s `USER_AGENT`.
@@ -108,7 +108,7 @@ script to discover dated Russia/Belarus candidates from the official Council
 sanctions listing and cache the listing HTML in bronze:
 
 ```bash
-python sanctions_forecasting/update_eu_calendar.py --start 2022-01-01 --end 2026-10-28
+python scripts/update_eu_calendar.py --start 2022-01-01 --end 2026-10-28
 ```
 
 It writes `data/manual/eu_events_candidates.csv` with `include=0` and
@@ -118,7 +118,7 @@ Copy or rename the reviewed file, mark only verified rows `approved`, then merge
 them explicitly:
 
 ```bash
-python sanctions_forecasting/update_eu_calendar.py --merge-reviewed data/manual/eu_events_candidates_reviewed.csv
+python scripts/update_eu_calendar.py --merge-reviewed data/manual/eu_events_candidates_reviewed.csv
 ```
 
 The merge preserves existing curated rows and rejects approved entries without
@@ -130,8 +130,8 @@ without creating or changing any calendar file. Save one of the official
 Council timelines in your browser, then use it offline instead:
 
 ```bash
-python sanctions_forecasting/update_eu_calendar.py --input-html path/to/russia-timeline.html --program Russia
-python sanctions_forecasting/update_eu_calendar.py --input-html path/to/belarus-timeline.html --program Belarus --append
+python scripts/update_eu_calendar.py --input-html path/to/russia-timeline.html --program Russia
+python scripts/update_eu_calendar.py --input-html path/to/belarus-timeline.html --program Belarus --append
 ```
 
 Useful official pages are the [Russia sanctions timeline](https://www.consilium.europa.eu/en/policies/sanctions-against-russia/timeline-sanctions-against-russia/) and the [Belarus sanctions timeline](https://www.consilium.europa.eu/en/policies/sanctions-against-belarus/timeline-eu-sanctions-against-belarus/). Browser-saved HTML is only a discovery input; every candidate still requires review before merging.
@@ -149,14 +149,14 @@ then the pipeline reapplies the configured source whitelist, minimum word
 count, URL de-duplication, and New York market-close rule. Installing from the
 root `requirements.txt` installs `pyarrow`, which is required to read it.
 
-Raw exports remain supported. [`src/DM&ML_Prueba1_un_mes.ipynb`](src/DM&ML_Prueba1_un_mes.ipynb) defines their source contract. Use its BigQuery query against `gdelt-bq.gdeltv2.gkg_partitioned`, then place the **unmodified CSV export(s)** in:
+Raw exports remain supported. [`notebooks/02_gdelt_pilot_2022_03.ipynb`](../notebooks/02_gdelt_pilot_2022_03.ipynb) defines their source contract. Use its BigQuery query against `gdelt-bq.gdeltv2.gkg_partitioned`, then place the **unmodified CSV export(s)** in:
 
 ```
 data/bronze/news/gdelt/
 ```
 
 When raw CSVs are present they take precedence over the Parquet fallback. Run
-`python sanctions_forecasting/run_pipeline.py --refresh-news` after adding or
+`python scripts/run_pipeline.py --refresh-news` after adding or
 replacing either input so the silver and gold news tables are rebuilt. You can
 also pass a CSV, Parquet file, or directory through `--news-input`.
 
@@ -186,18 +186,22 @@ expanding-window folds and the same eligible rows. Any date with a lagged
 coverage mask is excluded rather than imputed as zero.
 
 ```powershell
-python sanctions_forecasting/run_evaluation.py
+python scripts/run_evaluation.py
 ```
 
 ## Pipeline flow
 
 | Step | Input layer | Module | Output layer |
 |---|---|---|---|
-| 1. Download and validate prices | Configuration → bronze | `download_prices.py`, `src/prices.py` | bronze prices, silver clean prices/returns, gold price audit |
-| 2. Clean and aggregate GDELT news | bronze news | `src/news.py`, `src/features_models.py` | silver articles, gold daily news features |
-| 3. Collect sanctions | manual + bronze web cache | `src/sanctions_ofac.py`, `src/sanctions_eu.py`, `src/events.py` | bronze web cache, silver sanctions tables |
-| 4. Align events and run event study | silver prices/sanctions | `src/events.py`, `src/event_study.py` | gold event-study tables |
-| 5. Build forecasting panel and evaluate | silver/gold inputs | `src/features_models.py` | gold feature panel and model comparison |
+| 1. Download prices | Configuration → bronze | `cli/download_prices.py`, `prices.py` | bronze adjusted-close cache only |
+| 2. Validate prices | bronze prices | `cli/run_pipeline.py`, `prices.py` | silver clean prices/returns, gold price audit |
+| 3. Clean and aggregate GDELT news | bronze/manual news | `news.py`, `features_models.py` | silver articles, gold daily news features |
+| 4. Collect sanctions | manual + bronze web cache | `sanctions_ofac.py`, `sanctions_eu.py`, `events.py` | bronze web cache, silver sanctions tables |
+| 5. Align events and run event study | silver prices/sanctions | `events.py`, `event_study.py` | gold event-study tables |
+| 6. Build forecasting panel | silver/gold inputs | `features_models.py` | gold feature panel |
+| 7. Walk-forward evaluation | gold panel + event-study summary | `cli/run_evaluation.py`, `evaluate.py` | `results/` (published copy) |
+
+Module paths are relative to `sanctions_forecasting/`.
 
 ## Add a pipeline image
 
@@ -209,7 +213,7 @@ image to appear:
 ![Bronze, silver, and gold pipeline](../reports/figures/pipeline_overview.png)
 ```
 
-The `../` is needed because this guide is inside `sanctions_forecasting/`.
+The `../` is needed because this guide is inside `docs/`.
 Use a relative path so the image renders locally and on GitHub. If you need a
 fixed display width, Markdown also permits HTML:
 

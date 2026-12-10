@@ -3,7 +3,7 @@
 Generated on 30 November 2026 with:
 
 ```bash
-python sanctions_forecasting/run_pipeline.py --use-saved-events
+python scripts/run_pipeline.py --use-saved-events
 ```
 
 This is a seven-asset run using the configured active universe. The unusable
