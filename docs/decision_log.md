@@ -206,6 +206,27 @@ giving 86 included EU events from February 2022 to October 2026. Reviewed
 (`individual` -> `individual_listing`; `hybrid`, `human_rights`, `enforcement`,
 `chemical_weapons` -> `other`), and each mapped row's note records the original.
 
+### DL-015 - Test news and sanctions in three model families
+
+**Decision.** Add histogram gradient boosting (G1 price only, G3 with GDELT
+and sanctions) and ARIMA/ARIMAX on daily returns (A1, and A3 with news and
+sanctions as exogenous regressors) to the Ridge suite. They use the same folds,
+embargo, eligible rows, metrics and leakage checks. Each candidate is tested
+against the price-only model of its own family, inside one Holm family.
+
+**Rationale.** Suggested in the supervisor meeting. Gradient boosting can
+capture non-linear effects and interactions that Ridge cannot. ARIMA/ARIMAX is
+the classical time-series benchmark, and A3 vs A1 is a direct, nested test of
+the research question. Comparing within a family keeps "does the information
+help?" separate from "which model class fits best?". The G1-vs-B1 and A1-vs-B1
+differences are visible in `metrics.csv` but not tested, so they do not dilute
+the Holm family. Settings that are fixed in advance and not tuned on test data:
+gradient-boosting hyperparameters, the ARIMA order chosen by AIC on the first
+training window only, and a compact ARIMAX regressor set, because unpenalised
+maximum likelihood is unstable with the full collinear M3 set. See
+[evaluate.py](../sanctions_forecasting/evaluate.py) and
+[PIPELINE.md](PIPELINE.md).
+
 ## Constraints and decisions still to make
 
 - **Interpret small samples cautiously.** Clustered events and test samples

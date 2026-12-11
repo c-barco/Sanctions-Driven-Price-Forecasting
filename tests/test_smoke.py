@@ -288,6 +288,45 @@ def test_masked_news_panel_runs_through_walk_forward_evaluation():
     assert set(result.metrics.loc[result.metrics["status"] == "ok", "model"]) >= {"B0", "B1"}
 
 
+def test_asset_without_news_topics_keeps_unmasked_rows_and_stays_in_evaluation(monkeypatch):
+    """Regression: one masked day must not blank the whole sector-news stream
+    of an asset without configured topics, which silently removed it from
+    every model's common evaluation sample."""
+    from sanctions_forecasting import evaluate
+
+    monkeypatch.delitem(config.NEWS_ASSET_TOPICS, "WHEAT")
+    prices = synthetic_prices()
+    empty_events = pd.DataFrame(columns=["event_id", "asset", "event_day", "tightening", "easing", "n_designated"])
+    dates = pd.date_range(prices.index.min(), prices.index.max(), freq="D")
+    news = pd.DataFrame({"date": dates, "news_count": 10.0, "news_tone": -1.0, "sentiment": -1.0,
+                         "news_conflict_count": 3.0, "news_conflict_tone": -1.5,
+                         "news_coverage_masked": False})
+    gap = news["date"].between(pd.Timestamp("2021-09-01"), pd.Timestamp("2021-09-10"))
+    news.loc[gap, ["news_count", "news_tone", "sentiment", "news_conflict_count", "news_conflict_tone"]] = np.nan
+    news.loc[gap, "news_coverage_masked"] = True
+
+    panel = fm.build_panel(prices, empty_events, news, prices.index.min(), prices.index.max())
+    wheat = panel.loc[panel["asset"] == "WHEAT"]
+    masked = wheat["news_coverage_masked"].astype(bool)
+    assert masked.any()
+    assert wheat.loc[masked, fm.SECTOR_NEWS_COLS].isna().all().all()
+    assert wheat.loc[~masked, fm.SECTOR_NEWS_COLS].eq(0.0).all().all()
+
+    result = evaluate.run_walk_forward(panel, initial_train=150, test_step=40, embargo=5,
+                                       final_holdout=20, bootstrap_reps=5, random_state=1)
+    ok = result.metrics.loc[result.metrics["status"] == "ok"]
+    assert {"B0", "B1", "M1"} <= set(ok.loc[ok["asset"] == "WHEAT", "model"])
+
+
+def test_config_rejects_an_instrument_without_topics_or_sectors():
+    instruments = {"LMT": {}, "GOLD": {}}
+    topics = {"LMT": ("defence",)}
+    sectors = {"LMT": ("defence",), "GOLD": ()}
+    with pytest.raises(ValueError, match=r"news\.asset_topics has no entry for: GOLD.*sanctions\.asset_sectors has no entry for: GOLD"):
+        config.validate_asset_mappings(instruments, topics, sectors)
+    config.validate_asset_mappings(instruments, {**topics, "GOLD": ("energy",)}, {**sectors, "GOLD": ("metals",)})
+
+
 def test_event_study_uses_own_calendar_constant_mean_and_clean_estimation_sample(monkeypatch):
     """Regressions M-03/M-04/M-12: commodities use a constant mean, an asset
     holiday does not drop the next event, and other events' windows are kept

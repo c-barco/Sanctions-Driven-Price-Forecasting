@@ -37,6 +37,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--bootstrap-reps", type=int, default=500, help="moving-block bootstrap repetitions")
     parser.add_argument("--bootstrap-block-size", type=int, default=5, help="moving-block bootstrap length")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--models", nargs="+", choices=evaluate.MODEL_ORDER, default=None,
+                        help="evaluate only these models (default: all); rows and folds match the full run")
     parser.add_argument("--no-plots", action="store_true", help="write CSVs without PNG plots")
     return parser
 
@@ -58,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
         bootstrap_reps=args.bootstrap_reps,
         bootstrap_block_size=args.bootstrap_block_size,
         random_state=args.seed,
+        models=args.models,
     )
     output = args.output_dir
     output.mkdir(parents=True, exist_ok=True)

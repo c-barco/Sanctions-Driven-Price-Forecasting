@@ -59,7 +59,7 @@ Every path is defined once in `sanctions_forecasting/config.py`. `config.ROOT` i
 
 2. **Inspect the combined feature panel.** Check `data/gold/quality/news_coverage.csv` and `data/gold/features/market_news_sanctions_panel.csv`. It combines return lags with GDELT tone, news volume/theme features, and aligned OFAC/EU sanctions variables. Check that after-close and weekend news are assigned to the next trading session.
 
-3. **Read the walk-forward evidence, not a single split.** `results/metrics.csv` and `results/significance.csv` compare B0, B1, M1, M2 and M3 over expanding folds with Holm-adjusted tests; see `reports/RESULTS.md`. Evaluate the reserved final hold-out (`--final`) only once, after the model set is frozen.
+3. **Read the walk-forward evidence, not a single split.** `results/metrics.csv` and `results/significance.csv` compare the Ridge (B/M), gradient-boosting (G) and ARIMA (A) families over expanding folds with Holm-adjusted tests; see `reports/RESULTS.md`. Evaluate the reserved final hold-out (`--final`) only once, after the model set is frozen.
 
 4. **Interpret and stress-test the findings.** Compare the model results with the CAR results in `data/gold/event_study/`. Then rerun sensitivity checks with alternative analysis windows, lag lengths, and `AFTER_CLOSE` settings. Record whether the sanctions-plus-news model improves consistently rather than only for one period or asset group.
 
@@ -191,10 +191,38 @@ explicit in `config/config.yaml`.
 
 ## Walk-forward evaluation
 
-`run_evaluation.py` evaluates B0 (naive), B1 (price only), M1 (price + GDELT
-V2Tone), M2 (price + sanctions), and M3 (price + GDELT V2Tone + sanctions).
-There is no external Loughran--McDonald input. All models use the same
-expanding-window folds and the same eligible rows.
+`run_evaluation.py` evaluates three model families. Each family has a
+price-only member and a member with GDELT V2Tone and sanctions, so each one
+answers the research question on its own:
+
+| Family | Price only | + news / sanctions |
+|---|---|---|
+| Ridge regression + logistic direction | B1 | M1 (+ GDELT), M2 (+ sanctions), M3 (+ both) |
+| Histogram gradient boosting | G1 | G3 (+ both, same features as M3) |
+| ARIMA on daily returns | A1 (ARIMA) | A3 (ARIMAX with news and sanctions as exogenous regressors) |
+
+B0 (zero return, majority direction) is the shared naive benchmark. There is
+no external Loughran--McDonald input. All models use the same expanding-window
+folds, the same embargo, the same eligible rows and the same metrics.
+`--models` runs a subset (for example `--models B0 B1 M3`) on exactly the rows
+of the full run.
+
+- **Gradient boosting.** scikit-learn `HistGradientBoostingRegressor` and
+  `...Classifier` with fixed, conservative settings (depth 3, 40-row leaves,
+  150 iterations at learning rate 0.05, L2 = 1). Early stopping is off,
+  because its validation split is random rather than chronological.
+- **ARIMA / ARIMAX.** `statsmodels` SARIMAX on percent returns with a constant
+  (d = 0, because returns are stationary). The (p, q) order, each in 0..2, is
+  chosen by AIC once per asset on the first training window and then kept
+  fixed; A3 uses A1's order, so the two models are nested. Parameters are
+  re-estimated on each fold's training rows and then held fixed while the
+  Kalman filter runs through the embargo and test rows. A forecast from
+  origin *t* therefore uses only returns up to *t* and the regressors known at
+  *t*. ARIMAX takes a compact subset of the M3 predictors (sector tone, its
+  5-day surprise, sector share, and the decayed tightening and easing counts),
+  because unpenalised maximum likelihood cannot handle the full, collinear M3
+  set. The 5-day forecast compounds the 1..5-step daily forecasts, holding the
+  regressors at their origin values.
 
 - **Forecast origin.** A forecast is made at the close of session *t* for the
   return from *t* to *t+h*. Features are what is known at that close: returns
@@ -206,10 +234,12 @@ expanding-window folds and the same eligible rows.
   embargo, and the last 63 dates reserved as a final hold-out that is used only
   with `--final`. Training rows whose *h*-session target ends on or after the
   test start are purged. Ridge's inner `TimeSeriesSplit` has a gap of *h-1*.
-- **Inference.** Diebold--Mariano (HAC, Harvey correction) and Clark--West
-  against B1; exact McNemar only for *h* = 1, because overlapping 5-session
-  targets break its independence assumption. Holm's correction runs over the
-  whole grid of tests in a split.
+- **Inference.** Each candidate is tested against the price-only model of its
+  own family (B0, M1, M2, M3 vs B1; G3 vs G1; A3 vs A1) with Diebold--Mariano
+  (HAC, Harvey correction). Clark--West is added for the nested linear pairs
+  (M1, M2, M3, A3), and exact McNemar only for *h* = 1, because overlapping
+  5-session targets break its independence assumption. Holm's correction runs
+  over the whole grid of tests in a split.
 - **Leakage checks.** Shuffled-label and shuffled-feature runs must stay within
   three binomial standard errors (using effective sample size *n/h*) of the
   majority-class rate.

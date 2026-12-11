@@ -159,6 +159,27 @@ SANCTIONS_ASSET_SECTORS = {
     for asset, sectors in (SANCTIONS.get("asset_sectors", {}) or {}).items()
 }
 
+
+def validate_asset_mappings(instruments, asset_topics, asset_sectors) -> None:
+    """Fail loudly when an instrument lacks its news topics or sanctions sectors.
+
+    Without topics an asset has no sector-news stream, and without sectors it
+    receives no targeted sanctions features.  Either gap would otherwise reach
+    the models silently, so a new instrument must be mapped in both sections.
+    """
+    problems = []
+    for section, mapping in (("news.asset_topics", asset_topics), ("sanctions.asset_sectors", asset_sectors)):
+        missing = [str(asset) for asset in instruments if not mapping.get(str(asset))]
+        if missing:
+            problems.append(f"{section} has no entry for: {', '.join(missing)}")
+    if problems:
+        raise ValueError(
+            "config/config.yaml: every instrument needs a non-empty mapping. " + "; ".join(problems) + "."
+        )
+
+
+validate_asset_mappings(INSTRUMENTS, NEWS_ASSET_TOPICS, SANCTIONS_ASSET_SECTORS)
+
 # --------------------------------------------------------------------------
 # Event study
 # --------------------------------------------------------------------------

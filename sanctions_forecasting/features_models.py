@@ -244,9 +244,11 @@ def _add_sector_news_features(aligned: pd.DataFrame, asset: str) -> pd.DataFrame
     tone_columns = [f"news_{topic}_tone" for topic in topics if f"news_{topic}_tone" in out]
     masked = out["news_coverage_masked"].astype(bool) if "news_coverage_masked" in out else pd.Series(False, index=out.index)
     if not count_columns or not tone_columns:
-        out["news_sector_tone"] = np.nan if masked.any() else 0.0
-        out["news_sector_count"] = np.nan if masked.any() else 0.0
-        out["news_sector_share"] = np.nan if masked.any() else 0.0
+        # Only a masked coverage-gap row is missing; every other row is a
+        # genuine zero.  (A whole-column NaN here would drop the asset from
+        # every model's common evaluation sample.)
+        for column in SECTOR_NEWS_COLS:
+            out[column] = np.where(masked, np.nan, 0.0)
         return out
     counts = out[count_columns].apply(pd.to_numeric, errors="coerce")
     tone = out[tone_columns].apply(pd.to_numeric, errors="coerce")
@@ -319,7 +321,7 @@ def _align_news_to_trading_days(index: pd.DatetimeIndex, news: pd.DataFrame | No
         sentiment = daily[sentiment_col].reindex(index)
         aligned["sent"] = sentiment.where(masked, sentiment.fillna(0.0))
     else:
-        aligned["sent"] = np.nan if masked.any() else 0.0
+        aligned["sent"] = np.where(masked, np.nan, 0.0)
     # Require a fully observed lookback: a rolling aggregate that spans a
     # source outage must remain missing rather than compressing the outage to
     # a zero-news observation.
