@@ -136,6 +136,45 @@ python sanctions_forecasting/update_eu_calendar.py --input-html path/to/belarus-
 
 Useful official pages are the [Russia sanctions timeline](https://www.consilium.europa.eu/en/policies/sanctions-against-russia/timeline-sanctions-against-russia/) and the [Belarus sanctions timeline](https://www.consilium.europa.eu/en/policies/sanctions-against-belarus/timeline-eu-sanctions-against-belarus/). Browser-saved HTML is only a discovery input; every candidate still requires review before merging.
 
+## Sanctions event attributes
+
+Every event in `data/silver/sanctions/sanctions_events.csv` carries derived
+attributes next to the original flags (`events.add_attributes`):
+
+| Column | Meaning | How it is set |
+|---|---|---|
+| `legal_basis` | OFAC Executive Orders, General Licenses and Directives cited on the action page | OFAC snapshot; EU blank for now |
+| `eu_package_no` | EU package/round number | parsed from the Council title |
+| `measure_types` | `asset_freeze`, `delisting`, `licence`, `directive`, `determination`, `import_ban`, `export_ban`, `price_cap`, `investment_ban`, `services_ban`, `sovereign_debt`, `central_bank`, `shipping`, `swift` (EU only) | OFAC: title flags + action-page text; EU: title and review notes |
+| `action` | `new`, `ease`, `mixed`, `extend`, `other` | tightening/easing flags; renewal wording |
+| `severity` | 1 minor, 2 sectoral/medium, 3 major | OFAC: 3 if >=100 SDN additions or a price-cap action, 2 if >=20 additions or a directive/determination/regulation; EU: 3 for an economic package, 2 for other economic measures or >=50 listings |
+| `anticipated` | 1 if pre-announced or leaked | hand-entered only |
+| `effective_date` | entry into force / OJ date | EU `ojl_date`, otherwise hand-entered |
+| `linked_assets` | assets whose `config.yaml` sanctions sectors match `sector_tags` | derived |
+
+When the two authorities are combined, sector tags are mapped onto one
+vocabulary (`defense`, `aerospace`, `military` to `defence`; `agriculture`,
+`food` to `grain`; `oil`, `gas` to `energy`) so the event study and the
+asset filters see one label per sector. Blank EU `n_designated` values are
+filled from counts stated in the Council title ("69 individuals and 47
+entities"); titles without a count stay blank.
+
+Override any derived cell in `data/manual/sanctions_event_attributes.csv`
+(keyed by `url`; blank cells keep the derived value).
+
+OFAC actions come from `data/manual/ofac_actions.csv`, a snapshot of the 278
+Russia/Belarus-relevant Recent Actions from 20 January 2022 to 21 October 2026
+with SDN added/removed counts split into individuals, entities and vessels.
+Titles drop the leading "Issuance of". `scrape_ofac(..., refresh=True)`
+ignores the snapshot and scrapes live.
+
+The panel adds intensity features for targeted tightening events
+(`ev_severity_5d`, `ev_severity_20d`, `ev_major_20d`, `ev_days_since_major`,
+`ev_log_designated_5d`, `ev_trade_measure_5d`). They feed a separate
+`price+sanctions+intensity` ablation and the walk-forward M4 model in
+`evaluate.py` (price + sanctions + intensity, tested against B1 like M1-M3).
+M2 and M3 keep the original sanctions features.
+
 ## GDELT news inputs
 
 The preferred source is the tracked prepared input:
@@ -180,7 +219,8 @@ explicit in `config/config.yaml`.
 ## Walk-forward evaluation
 
 `run_evaluation.py` evaluates B0 (naive), B1 (price only), M1 (price + GDELT
-V2Tone), M2 (price + sanctions), and M3 (price + GDELT V2Tone + sanctions).
+V2Tone), M2 (price + sanctions), M3 (price + GDELT V2Tone + sanctions), and M4
+(price + sanctions + sanctions intensity).
 There is no external Loughran--McDonald input. All models use the same
 expanding-window folds and the same eligible rows. Any date with a lagged
 coverage mask is excluded rather than imputed as zero.

@@ -49,6 +49,13 @@ SANCTION_COLS = [
     "ev_easing_3d", "ev_easing_5d", "ev_easing_3d_decay", "ev_easing_5d_decay",
     "ev_days_since_tightening",
 ]
+# Intensity features use the derived event attributes (severity 1-3, entity
+# counts, measure types). They form a separate ablation so the established
+# ``price+sanctions`` set stays comparable with earlier runs.
+INTENSITY_COLS = [
+    "ev_severity_5d", "ev_severity_20d", "ev_major_20d", "ev_days_since_major",
+    "ev_log_designated_5d", "ev_trade_measure_5d",
+]
 # These fields are deliberately excluded from ``SANCTION_COLS`` and from the
 # M2 model.  They mark all included sanctions-release weeks for conditional
 # reporting; an untagged release must not become an asset-specific predictor.
@@ -142,7 +149,43 @@ def _event_features(index: pd.DatetimeIndex, events: pd.DataFrame, asset: str) -
     ).ffill()
     daily["ev_days_since_tightening"] = (positions - last_tightening.values)
     daily["ev_days_since_tightening"] = daily["ev_days_since_tightening"].fillna(30).clip(upper=30)
-    return daily.join(regime).reindex(columns=[*SANCTION_COLS, *REGIME_EVENT_COLS], fill_value=0.0)
+    daily = daily.join(_intensity_features(index, selected))
+    return daily.join(regime).reindex(columns=[*SANCTION_COLS, *INTENSITY_COLS, *REGIME_EVENT_COLS],
+                                      fill_value=0.0)
+
+
+def _intensity_features(index: pd.DatetimeIndex, selected: pd.DataFrame) -> pd.DataFrame:
+    """Severity-weighted and measure-specific history of targeted tightening events.
+
+    Missing attributes count as zero intensity only for the event itself; a
+    day without events is a genuine zero.  ``ev_days_since_major`` is capped
+    at 60 trading days, like ``ev_days_since_tightening`` is capped at 30.
+    """
+    out = pd.DataFrame(index=index)
+    tight = selected
+    if not tight.empty:
+        tight = tight.loc[pd.to_numeric(tight["tightening"], errors="coerce").fillna(0).astype(int).eq(1)]
+    if tight.empty:
+        for col in INTENSITY_COLS:
+            out[col] = 0.0
+        out["ev_days_since_major"] = 60.0
+        return out
+    severity = pd.to_numeric(tight.get("severity", pd.Series(1, index=tight.index)), errors="coerce").fillna(1)
+    designated = pd.to_numeric(tight.get("n_designated", pd.Series(np.nan, index=tight.index)), errors="coerce")
+    measures = tight.get("measure_types", pd.Series("", index=tight.index)).fillna("").astype(str)
+    trade = measures.map(lambda v: bool({"import_ban", "export_ban", "price_cap"} & set(v.split(";"))))
+    tight = tight.assign(_sev=severity, _major=(severity >= 3).astype(float),
+                         _logdes=np.log1p(designated.fillna(0)), _trade=trade.astype(float))
+    daily = tight.groupby("event_day")[["_sev", "_major", "_logdes", "_trade"]].sum().reindex(index).fillna(0.0)
+    out["ev_severity_5d"] = daily["_sev"].rolling(5, min_periods=1).sum()
+    out["ev_severity_20d"] = daily["_sev"].rolling(20, min_periods=1).sum()
+    out["ev_major_20d"] = daily["_major"].rolling(20, min_periods=1).sum()
+    out["ev_log_designated_5d"] = daily["_logdes"].rolling(5, min_periods=1).sum()
+    out["ev_trade_measure_5d"] = daily["_trade"].rolling(5, min_periods=1).sum()
+    positions = np.arange(len(index), dtype=float)
+    last = pd.Series(np.where(daily["_major"].values > 0, positions, np.nan), index=index).ffill()
+    out["ev_days_since_major"] = pd.Series(positions - last.values, index=index).fillna(60).clip(upper=60)
+    return out
 
 
 def _aggregate_news_by_date(news: pd.DataFrame) -> pd.DataFrame:
@@ -346,7 +389,10 @@ def feature_sets(panel: pd.DataFrame, lags: int | None = None) -> dict[str, list
     lags = lags or config.LAGS
     price = [f"ret_lag{lag}" for lag in range(1, lags + 1)]
     sanctions = [column for column in SANCTION_COLS if column in panel.columns]
+    intensity = [column for column in INTENSITY_COLS if column in panel.columns]
     sets = {"price_only": price, "price+sanctions": price + sanctions}
+    if intensity:
+        sets["price+sanctions+intensity"] = price + sanctions + intensity
     if set(SENTIMENT_COLS).issubset(panel.columns):
         sets["price+sentiment"] = price + SENTIMENT_COLS
         sets["price+sentiment+sanctions"] = price + SENTIMENT_COLS + sanctions

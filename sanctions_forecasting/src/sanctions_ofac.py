@@ -129,12 +129,37 @@ def _first_page_reaching(end: pd.Timestamp, last: int, refresh: bool) -> int:
     return lo
 
 
+SNAPSHOT_COUNT_COLUMNS = ["n_added", "n_removed", "n_individuals", "n_entities", "n_vessels"]
+
+
+def load_snapshot(start, end, path=None) -> pd.DataFrame:
+    """OFAC actions from the curated snapshot in ``data/manual/ofac_actions.csv``.
+
+    The snapshot holds every Russia/Belarus-relevant action (by title, program
+    tag or Executive Order) with the counts and tags that ``--deep`` would
+    collect, plus precomputed ``sector_tags`` and ``measures``. It lets the
+    pipeline run where ofac.treasury.gov blocks automated access.
+    """
+    path = path or config.OFAC_SNAPSHOT
+    df = pd.read_csv(path, dtype=str, keep_default_na=False)
+    df["date"] = pd.to_datetime(df["date"])
+    for col in SNAPSHOT_COUNT_COLUMNS:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+    df = df[(df["date"] >= pd.Timestamp(start)) & (df["date"] <= pd.Timestamp(end))]
+    return df.sort_values("date").reset_index(drop=True)
+
+
 def scrape_ofac(start, end, deep: bool = False, refresh: bool = False) -> pd.DataFrame:
     """All OFAC actions between `start` and `end` (inclusive).
 
     deep=True also downloads every action page (one request each) to count
     SDN additions/removals, collect program tags and capture the body text.
+    Unless ``refresh`` is set, the curated snapshot is used when it exists.
     """
+    if not refresh and config.OFAC_SNAPSHOT.exists():
+        snap = load_snapshot(start, end)
+        log.info("Using OFAC snapshot %s (%d actions)", config.OFAC_SNAPSHOT.name, len(snap))
+        return snap
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     last = _last_page(refresh)
     p = _first_page_reaching(end, last, refresh)

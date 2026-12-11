@@ -36,3 +36,19 @@ sanctions timeline in a browser and pass that file through `--input-html` with
 the matching `--program` option. To collect both timelines in the same
 candidate file, use `--append` on the second command so the first source's
 candidates (and any review decisions) remain intact.
+
+## `ofac_actions.csv`
+
+Snapshot of Russia/Belarus-relevant OFAC Recent Actions (2022-01-20 to
+2026-10-21), read from each action page on 7 December 2026: SDN additions and
+removals (split into individuals, entities, vessels), program tags, sector
+tags, measure keywords, and cited Executive Orders, General Licenses and
+Directives. Used instead of live scraping unless `refresh=True`. Additions
+counts on administrative list updates (e.g. 3 July 2024) reflect re-listed
+records, not new designations; those actions are not tagged as designations.
+
+## `sanctions_event_attributes.csv`
+
+Hand-entered overrides for derived event attributes (`severity`,
+`anticipated`, `effective_date`, `measure_types`, ...), keyed by source URL.
+Blank cells keep the derived value. Add a `notes` reason for every override.

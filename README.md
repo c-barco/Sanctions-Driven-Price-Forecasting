@@ -36,7 +36,8 @@ available in `data/bronze/news/gdelt/`.
 
 GDELT `V2Tone` is the official news-sentiment feature set. The active
 walk-forward suite is B0 (naive), B1 (price only), M1 (price + GDELT), M2
-(price + sanctions), and M3 (price + GDELT + sanctions).
+(price + sanctions), M3 (price + GDELT + sanctions), and M4 (price +
+sanctions + sanctions intensity: severity, entity counts, trade measures).
 
 The latest reproducible diagnostic run and its limitations are summarised in
 [`reports/RESULTS.md`](reports/RESULTS.md).

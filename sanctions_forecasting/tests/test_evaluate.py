@@ -47,6 +47,10 @@ def synthetic_panel(n=260, signal=True, seed=7):
     ):
         data[column] = 0.0
     data["ev_days_since_tightening"] = 30.0
+    for column in ("ev_severity_5d", "ev_severity_20d", "ev_major_20d",
+                   "ev_log_designated_5d", "ev_trade_measure_5d"):
+        data[column] = 0.0
+    data["ev_days_since_major"] = 60.0
     return data
 
 
@@ -134,7 +138,7 @@ def test_m3_combines_gdelt_and_sanctions_without_an_external_lexicon():
 
     statuses = result.metrics.groupby("model")["status"].first().to_dict()
     assert statuses["M3"] == "ok"
-    assert set(statuses) == {"B0", "B1", "M1", "M2", "M3"}
+    assert set(statuses) == {"B0", "B1", "M1", "M2", "M3", "M4"}
 
 
 def test_lagged_news_coverage_gap_is_excluded_instead_of_zero_imputed():

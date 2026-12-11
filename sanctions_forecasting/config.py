@@ -45,6 +45,10 @@ BRONZE_NEWS = DATA_BRONZE / "news" / "gdelt"
 MANUAL_NEWS = DATA_MANUAL / "Data_news.parquet"
 EU_CALENDAR = DATA_MANUAL / "eu_events_manual.csv"
 EU_CALENDAR_CANDIDATES = DATA_MANUAL / "eu_events_candidates.csv"
+# Russia/Belarus-relevant OFAC actions with SDN counts, read from each action page.
+OFAC_SNAPSHOT = DATA_MANUAL / "ofac_actions.csv"
+# Optional hand-entered overrides of derived event attributes, keyed by source URL.
+EVENT_ATTRIBUTES = DATA_MANUAL / "sanctions_event_attributes.csv"
 BRONZE_WEB = DATA_BRONZE / "web"
 SILVER_PRICES = DATA_SILVER / "prices" / "prices_clean.csv"
 SILVER_RETURNS = DATA_SILVER / "prices" / "returns.csv"

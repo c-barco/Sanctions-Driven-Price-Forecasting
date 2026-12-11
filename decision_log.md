@@ -185,6 +185,36 @@ the event study from unreviewed false positives. See
 [update_eu_calendar.py](sanctions_forecasting/update_eu_calendar.py) and
 [sanctions_eu.py](sanctions_forecasting/src/sanctions_eu.py).
 
+**Update, 7 December 2026.** The 95 reviewed candidates marked `include=1` were
+approved and merged, so the curated EU calendar now runs from 23 February 2022
+to 15 October 2026 (95 rows, 94 included). The candidate file's regime labels
+were mapped onto the merge vocabulary (`individual` to `individual_listing`;
+`hybrid`, `human_rights`, `chemical_weapons` and `enforcement` to `other`). The
+10 legacy rows were folded into their matching Council releases, keeping their
+sector tags, counts and notes; the RT/Sputnik broadcasting ban stays excluded.
+Four "defense"-tagged human-rights/chemical-weapons listings (3 Aug 2023, 28 Jun 2024,
+20 May 2025, 3 Jul 2026) are flagged for a spot-check.
+
+### DL-015 - Enrich sanctions events with intensity attributes
+
+**Decision.** Store OFAC Russia/Belarus actions as a curated snapshot
+(`data/manual/ofac_actions.csv`) with entity counts and cited legal acts, and
+derive `measure_types`, `action`, `severity` (1-3), `linked_assets`,
+`legal_basis` and `eu_package_no` for every event. Hand overrides live in
+`data/manual/sanctions_event_attributes.csv`. Intensity features enter a
+separate `price+sanctions+intensity` ablation and a walk-forward M4 model
+(price + sanctions + intensity), tested against B1 like M1-M3.
+
+**Rationale.** Event counts treat a five-person listing like an oil embargo.
+A transparent, rule-based severity score plus overrides keeps the judgement
+reviewable, and a separate ablation keeps earlier results comparable.
+`anticipated` is not inferred: it stays blank until entered by hand.
+Sector tags are normalised to one vocabulary across OFAC and EU, and EU
+designation counts stated in Council titles fill blank `n_designated` values. See
+[events.py](sanctions_forecasting/src/events.py),
+[features_models.py](sanctions_forecasting/src/features_models.py) and
+[PIPELINE.md](sanctions_forecasting/PIPELINE.md).
+
 ## Constraints and decisions still to make
 
 - **Interpret small samples cautiously.** Clustered events and test samples

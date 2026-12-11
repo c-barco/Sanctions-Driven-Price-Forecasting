@@ -27,13 +27,14 @@ import config
 
 log = logging.getLogger(__name__)
 
-MODEL_ORDER = ("B0", "B1", "M1", "M2", "M3")
+MODEL_ORDER = ("B0", "B1", "M1", "M2", "M3", "M4")
 MODEL_LABELS = {
     "B0": "naive",
     "B1": "price_only",
     "M1": "price_plus_gdelt",
     "M2": "price_plus_sanctions",
     "M3": "price_plus_gdelt_and_sanctions",
+    "M4": "price_plus_sanctions_and_intensity",
 }
 PRICE_LAG = re.compile(r"ret_lag\d+$")
 NEWS_COVERAGE_COLUMNS = {"news_coverage_observed", "news_coverage_masked", "news_coverage_run_days"}
@@ -49,6 +50,11 @@ SANCTION_MODEL_FEATURES = (
     "lag_ev_tightening_3d", "lag_ev_tightening_5d", "lag_ev_tightening_3d_decay", "lag_ev_tightening_5d_decay",
     "lag_ev_easing_3d", "lag_ev_easing_5d", "lag_ev_easing_3d_decay", "lag_ev_easing_5d_decay",
     "lag_ev_days_since_tightening",
+)
+# Severity-weighted and measure-specific history (features_models.INTENSITY_COLS).
+INTENSITY_MODEL_FEATURES = (
+    "lag_ev_severity_5d", "lag_ev_severity_20d", "lag_ev_major_20d", "lag_ev_days_since_major",
+    "lag_ev_log_designated_5d", "lag_ev_trade_measure_5d",
 )
 RIDGE_ALPHAS = np.logspace(-2, 5, 12)
 
@@ -178,7 +184,7 @@ def assert_lagged_features(features: Iterable[str]) -> None:
 
 
 def model_specs(panel: pd.DataFrame) -> dict[str, ModelSpec]:
-    """Build the active B0/B1/M1/M2/M3 GDELT-and-sanctions ablation suite."""
+    """Build the active B0/B1/M1/M2/M3/M4 GDELT-and-sanctions ablation suite."""
     price = tuple(sorted(
         (column for column in panel.columns if PRICE_LAG.fullmatch(str(column))),
         key=lambda column: int(str(column).removeprefix("ret_lag")),
@@ -186,6 +192,7 @@ def model_specs(panel: pd.DataFrame) -> dict[str, ModelSpec]:
     gdelt_available = all(column in panel.columns for column in GDELT_RAW_FEATURES)
     gdelt = GDELT_MODEL_FEATURES if gdelt_available else ()
     sanctions = tuple(column for column in SANCTION_MODEL_FEATURES if column in panel.columns)
+    intensity = tuple(column for column in INTENSITY_MODEL_FEATURES if column in panel.columns)
 
     def spec(name: str, features: tuple[str, ...], required: tuple[tuple[str, tuple[str, ...]], ...]) -> ModelSpec:
         missing = [label for label, columns in required if not columns]
@@ -198,6 +205,9 @@ def model_specs(panel: pd.DataFrame) -> dict[str, ModelSpec]:
         "M2": spec("M2", price + sanctions, (("price lag", price), ("sanctions", sanctions))),
         "M3": spec("M3", price + gdelt + sanctions, (
             ("price lag", price), ("GDELT", gdelt), ("sanctions", sanctions),
+        )),
+        "M4": spec("M4", price + sanctions + intensity, (
+            ("price lag", price), ("sanctions", sanctions), ("sanctions intensity", intensity),
         )),
     }
     for item in specs.values():
@@ -679,7 +689,7 @@ def significance_tests(predictions: pd.DataFrame, bootstrap_reps: int = 500,
                 ("diebold_mariano_hac_harvey", dm_stat, dm_p, "two-sided"),
                 ("mcnemar_exact", mc_stat, mc_p, "two-sided"),
             ]
-            if model in {"M1", "M2", "M3"}:
+            if model in {"M1", "M2", "M3", "M4"}:
                 cw_stat, cw_p = clark_west(
                     b1_error, candidate_error, paired["b1_prediction"], paired["candidate_prediction"], int(horizon)
                 )
@@ -870,7 +880,7 @@ def write_plots(metrics: pd.DataFrame, predictions: pd.DataFrame, output_dir: st
         fig, axis = plt.subplots(figsize=(10, 5.5))
         plotted = False
         shaded_gaps: set[tuple[pd.Timestamp, pd.Timestamp]] = set()
-        for model in ("M1", "M2", "M3"):
+        for model in ("M1", "M2", "M3", "M4"):
             candidate = frame.loc[frame["model"] == model, [*key, "pred_return"]].rename(
                 columns={"pred_return": "candidate_prediction"}
             )
