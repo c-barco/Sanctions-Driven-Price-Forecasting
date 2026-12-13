@@ -199,12 +199,10 @@ the event study from unreviewed false positives. See
 [update_eu_calendar.py](../sanctions_forecasting/cli/update_eu_calendar.py) and
 [sanctions_eu.py](../sanctions_forecasting/sanctions_eu.py).
 
-**Applied (December 2026).** The curated rows remain authoritative through
-21 July 2022; 77 reviewed releases dated after that were approved and merged,
-giving 86 included EU events from February 2022 to October 2026. Reviewed
-`regime_type` values outside the allowed vocabulary were mapped
-(`individual` -> `individual_listing`; `hybrid`, `human_rights`, `enforcement`,
-`chemical_weapons` -> `other`), and each mapped row's note records the original.
+**Applied (December 2026).** The 95 approved Council releases (23 February
+2022 to 15 October 2026; 94 included) were merged, and the 10 legacy curated
+rows were folded into their matching releases so no release is counted twice
+(DL-016).
 
 ### DL-015 - Test news and sanctions in three model families
 
@@ -225,6 +223,36 @@ gradient-boosting hyperparameters, the ARIMA order chosen by AIC on the first
 training window only, and a compact ARIMAX regressor set, because unpenalised
 maximum likelihood is unstable with the full collinear M3 set. See
 [evaluate.py](../sanctions_forecasting/evaluate.py) and
+[PIPELINE.md](PIPELINE.md).
+
+**Update, 7 December 2026.** The 95 reviewed candidates marked `include=1` were
+approved and merged, so the curated EU calendar now runs from 23 February 2022
+to 15 October 2026 (95 rows, 94 included). The candidate file's regime labels
+were mapped onto the merge vocabulary (`individual` to `individual_listing`;
+`hybrid`, `human_rights`, `chemical_weapons` and `enforcement` to `other`). The
+10 legacy rows were folded into their matching Council releases, keeping their
+sector tags, counts and notes; the RT/Sputnik broadcasting ban stays excluded.
+Four "defense"-tagged human-rights/chemical-weapons listings (3 Aug 2023, 28 Jun 2024,
+20 May 2025, 3 Jul 2026) are flagged for a spot-check.
+
+### DL-016 - Enrich sanctions events with intensity attributes
+
+**Decision.** Store OFAC Russia/Belarus actions as a curated snapshot
+(`data/manual/ofac_actions.csv`) with entity counts and cited legal acts, and
+derive `measure_types`, `action`, `severity` (1-3), `linked_assets`,
+`legal_basis` and `eu_package_no` for every event. Hand overrides live in
+`data/manual/sanctions_event_attributes.csv`. Intensity features enter a
+walk-forward M4 model (price + sanctions + intensity), tested against B1 like
+M1-M3.
+
+**Rationale.** Event counts treat a five-person listing like an oil embargo.
+A transparent, rule-based severity score plus overrides keeps the judgement
+reviewable, and a separate model keeps M2 and M3 comparable with earlier results.
+`anticipated` is not inferred: it stays blank until entered by hand.
+Sector tags are normalised to one vocabulary across OFAC and EU, and EU
+designation counts stated in Council titles fill blank `n_designated` values. See
+[events.py](../sanctions_forecasting/events.py),
+[features_models.py](../sanctions_forecasting/features_models.py) and
 [PIPELINE.md](PIPELINE.md).
 
 ## Constraints and decisions still to make

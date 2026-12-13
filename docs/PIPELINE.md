@@ -55,7 +55,7 @@ Every path is defined once in `sanctions_forecasting/config.py`. `config.ROOT` i
 
 ## Next steps
 
-1. **Keep the EU calendar reviewed.** It now covers 23 February 2022 to 15 October 2026 (86 included releases). `sanctions_event_coverage.csv` exposes authority-level gaps. Generate review candidates with `update_eu_calendar.py`, then explicitly merge approved rows. For a detail-rich OFAC calendar, refresh with `--deep`.
+1. **Keep the EU calendar reviewed.** It now covers 23 February 2022 to 15 October 2026 (95 releases, 94 included). `sanctions_event_coverage.csv` exposes authority-level gaps. Generate review candidates with `update_eu_calendar.py`, then explicitly merge approved rows. For a detail-rich OFAC calendar, refresh with `--deep`.
 
 2. **Inspect the combined feature panel.** Check `data/gold/quality/news_coverage.csv` and `data/gold/features/market_news_sanctions_panel.csv`. It combines return lags with GDELT tone, news volume/theme features, and aligned OFAC/EU sanctions variables. Check that after-close and weekend news are assigned to the next trading session.
 
@@ -147,6 +147,44 @@ python scripts/update_eu_calendar.py --input-html path/to/belarus-timeline.html 
 
 Useful official pages are the [Russia sanctions timeline](https://www.consilium.europa.eu/en/policies/sanctions-against-russia/timeline-sanctions-against-russia/) and the [Belarus sanctions timeline](https://www.consilium.europa.eu/en/policies/sanctions-against-belarus/timeline-eu-sanctions-against-belarus/). Browser-saved HTML is only a discovery input; every candidate still requires review before merging.
 
+## Sanctions event attributes
+
+Every event in `data/silver/sanctions/sanctions_events.csv` carries derived
+attributes next to the original flags (`events.add_attributes`):
+
+| Column | Meaning | How it is set |
+|---|---|---|
+| `legal_basis` | OFAC Executive Orders, General Licenses and Directives cited on the action page | OFAC snapshot; EU blank for now |
+| `eu_package_no` | EU package/round number | parsed from the Council title |
+| `measure_types` | `asset_freeze`, `delisting`, `licence`, `directive`, `determination`, `import_ban`, `export_ban`, `price_cap`, `investment_ban`, `services_ban`, `sovereign_debt`, `central_bank`, `shipping`, `swift` (EU only) | OFAC: title flags + action-page text; EU: title and review notes |
+| `action` | `new`, `ease`, `mixed`, `extend`, `other` | tightening/easing flags; renewal wording |
+| `severity` | 1 minor, 2 sectoral/medium, 3 major | OFAC: 3 if >=100 SDN additions or a price-cap action, 2 if >=20 additions or a directive/determination/regulation; EU: 3 for an economic package, 2 for other economic measures or >=50 listings |
+| `anticipated` | 1 if pre-announced or leaked | hand-entered only |
+| `effective_date` | entry into force / OJ date | EU `ojl_date`, otherwise hand-entered |
+| `linked_assets` | assets whose `config.yaml` sanctions sectors match `sector_tags` | derived |
+
+When the two authorities are combined, sector tags are mapped onto one
+vocabulary (`defense`, `aerospace`, `military` to `defence`; `agriculture`,
+`food` to `grain`; `oil`, `gas` to `energy`) so the event study and the
+asset filters see one label per sector. Blank EU `n_designated` values are
+filled from counts stated in the Council title ("69 individuals and 47
+entities"); titles without a count stay blank.
+
+Override any derived cell in `data/manual/sanctions_event_attributes.csv`
+(keyed by `url`; blank cells keep the derived value).
+
+OFAC actions come from `data/manual/ofac_actions.csv`, a snapshot of the 278
+Russia/Belarus-relevant Recent Actions from 20 January 2022 to 21 October 2026
+with SDN added/removed counts split into individuals, entities and vessels.
+Titles drop the leading "Issuance of". `scrape_ofac(..., refresh=True)`
+ignores the snapshot and scrapes live.
+
+The panel adds intensity features for targeted tightening events
+(`ev_severity_5d`, `ev_severity_20d`, `ev_major_20d`, `ev_days_since_major`,
+`ev_log_designated_5d`, `ev_trade_measure_5d`). They feed the walk-forward M4 model in
+`evaluate.py` (price + sanctions + intensity, tested against B1 like M1-M3).
+M2 and M3 keep the original sanctions features.
+
 ## GDELT news inputs
 
 The preferred source is the tracked prepared input:
@@ -197,7 +235,7 @@ answers the research question on its own:
 
 | Family | Price only | + news / sanctions |
 |---|---|---|
-| Ridge regression + logistic direction | B1 | M1 (+ GDELT), M2 (+ sanctions), M3 (+ both) |
+| Ridge regression + logistic direction | B1 | M1 (+ GDELT), M2 (+ sanctions), M3 (+ both), M4 (+ sanctions and sanctions intensity) |
 | Histogram gradient boosting | G1 | G3 (+ both, same features as M3) |
 | ARIMA on daily returns | A1 (ARIMA) | A3 (ARIMAX with news and sanctions as exogenous regressors) |
 
@@ -235,11 +273,16 @@ of the full run.
   with `--final`. Training rows whose *h*-session target ends on or after the
   test start are purged. Ridge's inner `TimeSeriesSplit` has a gap of *h-1*.
 - **Inference.** Each candidate is tested against the price-only model of its
-  own family (B0, M1, M2, M3 vs B1; G3 vs G1; A3 vs A1) with Diebold--Mariano
+  own family (B0, M1, M2, M3, M4 vs B1; G3 vs G1; A3 vs A1) with Diebold--Mariano
   (HAC, Harvey correction). Clark--West is added for the nested linear pairs
-  (M1, M2, M3, A3), and exact McNemar only for *h* = 1, because overlapping
+  (M1, M2, M3, M4, A3), and exact McNemar only for *h* = 1, because overlapping
   5-session targets break its independence assumption. Holm's correction runs
   over the whole grid of tests in a split.
+- **Sanctions intensity (M4).** Severity (1-3), major-event counts, log
+  designated entities and trade-measure counts over 5/20 sessions, derived per
+  event from `data/manual/ofac_actions.csv`, the EU calendar and the overrides
+  in `data/manual/sanctions_event_attributes.csv`. Like the other sanctions
+  features they are lagged one session.
 - **Leakage checks.** Shuffled-label and shuffled-feature runs must stay within
   three binomial standard errors (using effective sample size *n/h*) of the
   majority-class rate.

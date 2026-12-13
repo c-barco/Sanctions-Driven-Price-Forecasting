@@ -5,7 +5,9 @@ Event table columns
 event_id, authority (OFAC/EU), date, title, url, category, programs, sector_tags,
 is_designation, is_removal, is_general_license, is_directive, is_determination,
 is_regulation, is_faq, is_enforcement, tightening, easing, direction,
-n_designated, n_removed, include
+n_designated, n_removed, include,
+plus derived attributes (see ``add_attributes``): legal_basis, eu_package_no,
+measure_types, action, severity, anticipated, effective_date, linked_assets
 """
 from __future__ import annotations
 
@@ -85,6 +87,40 @@ def tag_sectors(text: str) -> str:
     return ";".join(hits)
 
 
+# Both authorities feed one event table, so sector labels must use one
+# vocabulary. EU reviewers wrote ``defense``/``agriculture`` while the OFAC
+# snapshot uses ``defence``/``grain``; without this the event study reports
+# them as separate sectors. Canonical labels follow ``config.yaml``.
+SECTOR_CANONICAL = {
+    "defense": "defence", "aerospace": "defence", "military": "defence",
+    "agriculture": "grain", "food": "grain",
+    "oil": "energy", "gas": "energy",
+}
+NUMBER_WORDS = {w: i for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+    "sixteen seventeen eighteen nineteen twenty".split())}
+_COUNT = r"(\d+|" + "|".join(NUMBER_WORDS) + r")"
+_LISTED = re.compile(_COUNT + r"\s+(?:additional\s+|further\s+|more\s+)?"
+                     r"(individuals?|persons?|entit(?:y|ies)|vessels?)\b", re.I)
+
+
+def normalise_sector_tags(tags: str) -> str:
+    """Map synonyms onto the canonical sector vocabulary, keeping order and other tags."""
+    parts = [part.strip().lower() for part in str(tags or "").split(";") if part.strip()]
+    return ";".join(dict.fromkeys(SECTOR_CANONICAL.get(part, part) for part in parts))
+
+
+def count_listed_in_title(title: str):
+    """Persons + entities (+ vessels) named in a Council title, e.g. '69 individuals and 47 entities'.
+
+    Returns NA when the title states no count, so an unknown stays unknown.
+    """
+    found = _LISTED.findall(str(title))
+    if not found:
+        return pd.NA
+    return sum(int(n) if n.isdigit() else NUMBER_WORDS[n.lower()] for n, _ in found)
+
+
 # ---------------------------------------------------------- standardising --
 def standardise_ofac(raw: pd.DataFrame) -> pd.DataFrame:
     if raw.empty:
@@ -95,7 +131,12 @@ def standardise_ofac(raw: pd.DataFrame) -> pd.DataFrame:
     tags = df["tags"] if "tags" in df else pd.Series("", index=df.index)
     body = df["body"] if "body" in df else pd.Series("", index=df.index)
     df["programs"] = [tag_programs(t, g) for t, g in zip(df["title"], tags.fillna(""))]
-    df["sector_tags"] = [tag_sectors(f"{t} {b}") for t, b in zip(df["title"], body.fillna(""))]
+    computed = [tag_sectors(f"{t} {b}") for t, b in zip(df["title"], body.fillna(""))]
+    if "sector_tags" in df:  # the snapshot carries tags read from the full action page
+        df["sector_tags"] = df["sector_tags"].fillna("").astype(str)
+        df.loc[df["sector_tags"].str.strip().eq(""), "sector_tags"] = pd.Series(computed, index=df.index)
+    else:
+        df["sector_tags"] = computed
     df["tightening"] = df["is_designation"] | df["is_directive"] | df["is_determination"]
     df["easing"] = df["is_removal"] | df["is_general_license"]
     df["authority"] = "OFAC"
@@ -118,6 +159,9 @@ def standardise_eu(raw: pd.DataFrame) -> pd.DataFrame:
     df["programs"] = df["programs"].fillna("")
     df["authority"] = "EU"
     df["n_removed"] = np.nan
+    designated = pd.to_numeric(df["n_designated"], errors="coerce")
+    parsed = pd.to_numeric(df["title"].map(count_listed_in_title), errors="coerce")
+    df["n_designated"] = designated.fillna(parsed)
     df["include"] = df["include"].fillna(1).astype(int)
     return df
 
@@ -132,7 +176,8 @@ def build_events(start, end, deep: bool = False, skip_ofac: bool = False,
     if not frames:
         raise RuntimeError("No sanctions events found. Check the date range and your internet connection.")
     df = pd.concat(frames, ignore_index=True)
-    df["date"] = pd.to_datetime(df["date"])
+    df["date"] = pd.to_datetime(df["date"]).dt.normalize()
+    df["sector_tags"] = df["sector_tags"].map(normalise_sector_tags)
     df = df.sort_values(["date", "authority"]).reset_index(drop=True)
     df["direction"] = [direction_from_flags(t, e, r) for t, e, r in zip(df["tightening"], df["easing"], df["is_removal"])]
     for col in FLAG_COLUMNS + ["tightening", "easing"]:
@@ -141,7 +186,130 @@ def build_events(start, end, deep: bool = False, skip_ofac: bool = False,
     df["category"] = df["category"] if "category" in df else None
     cols = ["event_id", "authority", "date", "title", "url", "category", "programs", "sector_tags",
             *FLAG_COLUMNS, "tightening", "easing", "direction", "n_designated", "n_removed", "include"]
-    return df[cols]
+    return add_attributes(df)[cols + ATTRIBUTE_COLUMNS]
+
+
+# ------------------------------------------------------------ attributes ---
+ATTRIBUTE_COLUMNS = ["legal_basis", "eu_package_no", "measure_types", "action", "severity",
+                     "anticipated", "effective_date", "linked_assets"]
+# OFAC snapshot measures that are reliable from the page text. ``swift`` is
+# left out because SWIFT/BIC codes appear inside ordinary SDN entries.
+OFAC_MEASURES = {"price_cap", "import_ban", "export_ban", "investment_ban", "services_ban",
+                 "sovereign_debt", "central_bank"}
+EU_MEASURE_PATTERNS = {
+    "asset_freeze": r"individual|persons|entit(?:y|ies)|listings?|blacklist|lists",
+    "import_ban": r"import",
+    "export_ban": r"export",
+    "price_cap": r"price cap",
+    "swift": r"swift",
+    "investment_ban": r"investment",
+    "shipping": r"shadow fleet|vessel|tanker|maritime|port",
+    "services_ban": r"services",
+    "central_bank": r"central bank",
+}
+ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7,
+            "eighth": 8, "ninth": 9, "tenth": 10}
+TRADE_MEASURES = {"import_ban", "export_ban", "price_cap"}
+
+
+def _eu_package_no(title: str):
+    t = str(title).lower()
+    m = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)\b[^.;]{0,30}\b(?:package|round)", t)
+    if m:
+        return int(m.group(1))
+    m = re.search(r"\b(" + "|".join(ORDINALS) + r")\b[^.;]{0,30}\b(?:package|round)", t)
+    return ORDINALS[m.group(1)] if m else pd.NA
+
+
+def linked_assets(sector_tags: str) -> str:
+    """Configured assets whose sector synonyms match the event's sector tags."""
+    tags = {part.strip().lower() for part in str(sector_tags).split(";") if part.strip()}
+    return ";".join(asset for asset, sectors in config.SANCTIONS_ASSET_SECTORS.items() if tags & set(sectors))
+
+
+def _ofac_attributes(row) -> dict:
+    measures = []
+    if row.is_designation:
+        measures.append("asset_freeze")
+    if row.is_removal:
+        measures.append("delisting")
+    if row.is_general_license:
+        measures.append("licence")
+    if row.is_directive:
+        measures.append("directive")
+    if row.is_determination:
+        measures.append("determination")
+    measures += [m for m in str(getattr(row, "measures", "") or "").split(";") if m in OFAC_MEASURES]
+    if pd.to_numeric(getattr(row, "n_vessels", 0), errors="coerce") > 0:
+        measures.append("shipping")
+    added = pd.to_numeric(row.n_designated, errors="coerce")
+    added = 0 if pd.isna(added) else added
+    if row.tightening and (added >= 100 or "price_cap" in measures):
+        severity = 3
+    elif row.tightening and (added >= 20 or row.is_directive or row.is_determination or row.is_regulation):
+        severity = 2
+    else:
+        severity = 1
+    basis = [str(getattr(row, c, "") or "") for c in ("executive_orders", "general_licenses", "directives")]
+    return {"legal_basis": ";".join(b for b in basis if b), "eu_package_no": pd.NA,
+            "measure_types": ";".join(dict.fromkeys(measures)), "severity": severity}
+
+
+def _eu_attributes(row) -> dict:
+    text = f"{row.title} {getattr(row, 'notes', '') or ''}".lower()
+    measures = [m for m, pat in EU_MEASURE_PATTERNS.items() if re.search(pat, text)]
+    regime = str(getattr(row, "regime_type", "") or "").lower()
+    package = _eu_package_no(row.title)
+    designated = pd.to_numeric(row.n_designated, errors="coerce")
+    if regime == "economic" and (pd.notna(package) or re.search(r"package|sectoral|economic", text)):
+        severity = 3
+    elif regime == "economic" or (pd.notna(designated) and designated >= 50):
+        severity = 2
+    else:
+        severity = 1
+    return {"legal_basis": "", "eu_package_no": package,
+            "measure_types": ";".join(measures), "severity": severity}
+
+
+def load_attribute_overrides(path=None) -> pd.DataFrame:
+    """Hand-entered attribute values keyed by ``url``; blank cells mean 'keep derived'."""
+    path = path or config.EVENT_ATTRIBUTES
+    try:
+        return pd.read_csv(path, dtype=str, keep_default_na=False)
+    except FileNotFoundError:
+        return pd.DataFrame(columns=["url", *ATTRIBUTE_COLUMNS])
+
+
+def add_attributes(df: pd.DataFrame, overrides: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Derive measure type, severity (1-3), action and linked assets for each event.
+
+    Derived values follow a written rubric (see PIPELINE.md). ``anticipated``
+    and ``effective_date`` cannot be derived from titles and stay blank unless
+    entered in ``data/manual/sanctions_event_attributes.csv``.
+    """
+    df = df.copy()
+    derived = [(_ofac_attributes if a == "OFAC" else _eu_attributes)(row)
+               for a, row in zip(df["authority"], df.itertuples())]
+    derived = pd.DataFrame(derived, index=df.index)
+    for col in derived:
+        df[col] = derived[col]
+    renewal = df["title"].astype(str).str.contains(r"renew|prolong|extend", case=False, regex=True)
+    df["action"] = np.select(
+        [df["tightening"] & df["easing"], df["tightening"], df["easing"], renewal],
+        ["mixed", "new", "ease", "extend"], default="other")
+    df["anticipated"] = pd.NA
+    df["effective_date"] = df["ojl_date"] if "ojl_date" in df else pd.NA
+    df["linked_assets"] = df["sector_tags"].map(linked_assets)
+    overrides = load_attribute_overrides() if overrides is None else overrides
+    if not overrides.empty:
+        key = df["url"].fillna("").astype(str).str.rstrip("/")
+        ov = overrides.assign(url=overrides["url"].astype(str).str.rstrip("/")).drop_duplicates("url").set_index("url")
+        for col in ATTRIBUTE_COLUMNS:
+            if col in ov:
+                values = key.map(ov[col]).replace("", pd.NA)
+                df[col] = values.where(values.notna(), df[col])
+    df["severity"] = pd.to_numeric(df["severity"], errors="coerce").astype("Int64")
+    return df
 
 
 def filter_relevant(events: pd.DataFrame) -> pd.DataFrame:

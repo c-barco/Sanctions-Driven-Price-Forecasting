@@ -49,6 +49,10 @@ def synthetic_panel(n=260, signal=True, seed=7, news_offset=0):
     ):
         data[column] = 0.0
     data["ev_days_since_tightening"] = 30.0
+    for column in ("ev_severity_5d", "ev_severity_20d", "ev_major_20d",
+                   "ev_log_designated_5d", "ev_trade_measure_5d"):
+        data[column] = 0.0
+    data["ev_days_since_major"] = 60.0
     return data
 
 
@@ -311,7 +315,7 @@ def test_significance_pairs_each_family_with_its_own_price_only_model():
                                  final_holdout=20, bootstrap_reps=5, random_state=3)
     tests = ev.significance_tests(result.predictions, bootstrap_reps=5)
     pairs = set(zip(tests["model"], tests["baseline"]))
-    assert pairs == {("B0", "B1"), ("M1", "B1"), ("M2", "B1"), ("M3", "B1"), ("G3", "G1"), ("A3", "A1")}
+    assert pairs == {("B0", "B1"), ("M1", "B1"), ("M2", "B1"), ("M3", "B1"), ("M4", "B1"), ("G3", "G1"), ("A3", "A1")}
     assert "clark_west" not in set(tests.loc[tests["model"] == "G3", "test"])
     assert "clark_west" in set(tests.loc[tests["model"] == "A3", "test"])
     assert tests["holm_family_size"].nunique() == 1
