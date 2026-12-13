@@ -7,6 +7,10 @@ python scripts/run_pipeline.py --offline
 python scripts/run_evaluation.py
 ```
 
+> **Out of date (11 December 2026).** These results predate the merge of the
+> completed sanctions dataset and M4 (PR #1) and the G/A model families. The
+> EU calendar now has 95 releases. Re-run both commands to refresh them.
+
 Every number below can be traced to a file in `results/` (published copy) or to
 the gold quality tables written by the same run. Settings are the defaults in
 `config/config.yaml` and `scripts/run_evaluation.py`.

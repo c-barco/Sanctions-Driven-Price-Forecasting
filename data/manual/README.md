@@ -35,12 +35,27 @@ listing. The candidate file is review-only (`include=0`,
 this folder; only rows marked `approved`, with a date and source URL, are
 merged into this calendar.
 
-Current state: the original curated rows cover 23 February to 21 July 2022 and
-remain authoritative for that period; 77 reviewed releases dated after
-21 July 2022 were approved and merged (86 included events through
-15 October 2026). Superseded candidate files are in `_archive/data/manual/`.
+Current state: 95 approved Council releases from 23 February 2022 to
+15 October 2026 (94 included); the 10 original curated rows were folded into
+their matching releases. Superseded candidate files are in `_archive/data/manual/`.
 If the Council blocks automated access with HTTP 403, save its Russia or Belarus
 sanctions timeline in a browser and pass that file through `--input-html` with
 the matching `--program` option. To collect both timelines in the same
 candidate file, use `--append` on the second command so the first source's
 candidates (and any review decisions) remain intact.
+
+## `ofac_actions.csv`
+
+Snapshot of Russia/Belarus-relevant OFAC Recent Actions (2022-01-20 to
+2026-10-21), read from each action page on 7 December 2026: SDN additions and
+removals (split into individuals, entities, vessels), program tags, sector
+tags, measure keywords, and cited Executive Orders, General Licenses and
+Directives. Used instead of live scraping unless `refresh=True`. Additions
+counts on administrative list updates (e.g. 3 July 2024) reflect re-listed
+records, not new designations; those actions are not tagged as designations.
+
+## `sanctions_event_attributes.csv`
+
+Hand-entered overrides for derived event attributes (`severity`,
+`anticipated`, `effective_date`, `measure_types`, ...), keyed by source URL.
+Blank cells keep the derived value. Add a `notes` reason for every override.

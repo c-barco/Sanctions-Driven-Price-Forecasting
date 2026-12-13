@@ -49,13 +49,14 @@ from sanctions_forecasting import config
 
 log = logging.getLogger(__name__)
 
-MODEL_ORDER = ("B0", "B1", "M1", "M2", "M3", "G1", "G3", "A1", "A3")
+MODEL_ORDER = ("B0", "B1", "M1", "M2", "M3", "M4", "G1", "G3", "A1", "A3")
 MODEL_LABELS = {
     "B0": "naive",
     "B1": "price_only",
     "M1": "price_plus_gdelt",
     "M2": "price_plus_sanctions",
     "M3": "price_plus_gdelt_and_sanctions",
+    "M4": "price_plus_sanctions_and_intensity",
     "G1": "gbm_price_only",
     "G3": "gbm_price_plus_gdelt_and_sanctions",
     "A1": "arima",
@@ -65,13 +66,13 @@ MODEL_LABELS = {
 # research question is always answered within one model family.
 MODEL_FAMILY = {
     "B0": "naive", "B1": "ridge", "M1": "ridge", "M2": "ridge", "M3": "ridge",
-    "G1": "gbm", "G3": "gbm", "A1": "arima", "A3": "arima",
+    "M4": "ridge", "G1": "gbm", "G3": "gbm", "A1": "arima", "A3": "arima",
 }
 # Paired significance tests compare each candidate with the price-only model
 # of its own family.  Clark--West needs nested linear models, so it is not
 # run for the gradient-boosting pair.
-SIGNIFICANCE_BASELINE = {"B0": "B1", "M1": "B1", "M2": "B1", "M3": "B1", "G3": "G1", "A3": "A1"}
-CLARK_WEST_MODELS = {"M1", "M2", "M3", "A3"}
+SIGNIFICANCE_BASELINE = {"B0": "B1", "M1": "B1", "M2": "B1", "M3": "B1", "M4": "B1", "G3": "G1", "A3": "A1"}
+CLARK_WEST_MODELS = {"M1", "M2", "M3", "M4", "A3"}
 PRICE_LAG = re.compile(r"ret_lag\d+$")
 NEWS_COVERAGE_COLUMNS = {"news_coverage_observed", "news_coverage_masked", "news_coverage_run_days"}
 GDELT_RAW_FEATURES = ("known_news_sector_tone", "known_news_sector_count", "known_news_sector_share")
@@ -86,6 +87,11 @@ SANCTION_MODEL_FEATURES = (
     "known_ev_tightening_3d", "known_ev_tightening_5d", "known_ev_tightening_3d_decay", "known_ev_tightening_5d_decay",
     "known_ev_easing_3d", "known_ev_easing_5d", "known_ev_easing_3d_decay", "known_ev_easing_5d_decay",
     "known_ev_days_since_tightening",
+)
+# Severity-weighted and measure-specific history (features_models.INTENSITY_COLS).
+INTENSITY_MODEL_FEATURES = (
+    "known_ev_severity_5d", "known_ev_severity_20d", "known_ev_major_20d", "known_ev_days_since_major",
+    "known_ev_log_designated_5d", "known_ev_trade_measure_5d",
 )
 RIDGE_ALPHAS = np.logspace(-2, 5, 12)
 # Fixed, deliberately conservative settings: shallow trees, large leaves and
@@ -247,7 +253,8 @@ def model_specs(panel: pd.DataFrame) -> dict[str, ModelSpec]:
     """Build the Ridge (B/M), gradient-boosting (G) and ARIMA (A) ablation suite.
 
     In every family the ``1`` model is price only and the ``3`` model adds
-    GDELT V2Tone and sanctions; B0 is the shared naive benchmark.
+    GDELT V2Tone and sanctions; B0 is the shared naive benchmark.  M4 adds
+    sanctions-intensity features to M2.
     """
     price = tuple(sorted(
         (column for column in panel.columns if PRICE_LAG.fullmatch(str(column))),
@@ -259,6 +266,7 @@ def model_specs(panel: pd.DataFrame) -> dict[str, ModelSpec]:
     arimax_news = tuple(column for column in ARIMAX_EXOG_FEATURES if column in gdelt)
     arimax_sanctions = tuple(column for column in ARIMAX_EXOG_FEATURES if column in sanctions)
     statsmodels_ok = _statsmodels_available()
+    intensity = tuple(column for column in INTENSITY_MODEL_FEATURES if column in panel.columns)
 
     def spec(name: str, features: tuple[str, ...], required: tuple[tuple[str, tuple[str, ...]], ...]) -> ModelSpec:
         missing = [label for label, columns in required if not columns]
@@ -281,6 +289,9 @@ def model_specs(panel: pd.DataFrame) -> dict[str, ModelSpec]:
         "A1": spec("A1", (), ()),
         "A3": spec("A3", arimax_news + arimax_sanctions, (
             ("GDELT", arimax_news), ("sanctions", arimax_sanctions),
+        )),
+        "M4": spec("M4", price + sanctions + intensity, (
+            ("price lag", price), ("sanctions", sanctions), ("sanctions intensity", intensity),
         )),
     }
     for item in specs.values():
@@ -959,7 +970,7 @@ def significance_tests(predictions: pd.DataFrame, bootstrap_reps: int = 500,
     """Run DM, Clark--West, McNemar (h=1 only), bootstrap, and Holm tests.
 
     Each candidate is paired with the price-only model of its own family
-    (``SIGNIFICANCE_BASELINE``: B0/M1/M2/M3 vs B1, G3 vs G1, A3 vs A1), so
+    (``SIGNIFICANCE_BASELINE``: B0/M1/M2/M3/M4 vs B1, G3 vs G1, A3 vs A1), so
     every test isolates the value of news and sanctions within one model
     class.  Holm's correction is applied across the full grid of tests in
     each split.
