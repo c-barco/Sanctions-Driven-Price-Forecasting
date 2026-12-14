@@ -336,6 +336,50 @@ commodities at h = 1, where sanctions make the forecast *worse*
 (DM = -3.40, Holm p = 0.009). Conclusion unchanged: no evidence that news or
 sanctions improve volatility forecasts.
 
+### DL-018 - Iterative evaluation protocol and iteration 3 (severe, matched sanctions)
+
+*Written on 14 December 2026, before iteration 3 was run.* Up to eight
+iterations, one idea each, stopping at the first "good" result.
+
+**Protocol (all iterations).**
+
+- Iterations 1 and 2 are DL-017's H1 (HAR volatility) and H2 (targeted event
+  study), pre-registered and run before this protocol was written.
+- Every new iteration compares a candidate with its own price-only baseline on
+  the unchanged walk-forward folds (504 initial dates, 21-date blocks, 5-date
+  embargo, purging); the final 63 dates are never used. Two targets:
+  - *returns*: B1 (Ridge on price lags) vs B1 + added features; loss = squared
+    error, h = 1 and 5;
+  - *volatility*: V1 (log-HAR Ridge, the specification that DL-017's planted-
+    signal test showed to work) vs V1 + added features; loss = QLIKE on
+    realised variance, h = 1 and 5.
+  Both models of a pair use exactly the same rows. Code:
+  `sanctions_forecasting/experiments.py`.
+- Tests: two-sided Diebold-Mariano (HAC, Harvey) per asset x target x horizon
+  (28 per comparison).
+- **"Good"** = the candidate has the lower mean loss **and** Holm p < 0.05,
+  where Holm runs over *every* test of every iteration so far (including all
+  216 H1 tests and all 54 H2 tests, primary, secondary and post hoc alike)
+  **and** the cell passes the leakage check: refitting with the added features
+  permuted must show no significant gain (DM p >= 0.05 or gain <= 0).
+- A null result is logged here before moving to the next idea.
+
+**Iteration 3 - severe sanctions matched to the affected asset (idea 2).**
+
+- Hypothesis: severity-3 sanctions (the 39 tightening and 2 mixed releases of
+  the main packages and embargoes) aimed at an asset's market move that
+  asset's returns or volatility in the following sessions.
+- Matching: BRENT <- energy-tagged or shipping/price-cap releases (35);
+  WHEAT <- Russia-programme or grain-tagged releases (41); LMT, NOC, RTX,
+  RHM, ITA <- defence-tagged releases (19).
+- Added features (one session lag, as for all sanctions): matched severe
+  releases on the previous session, their decayed 5-session sum (half-life 2)
+  and sessions since the last one (capped at 60).
+- Limits: `anticipated` is empty for all 348 events, so "surprise" cannot be
+  measured; 327 of 348 releases are Russia-programme, so Russia alone would
+  not separate WHEAT from the other assets.
+- Metric and "good" as in the protocol (28 tests).
+
 ## Constraints and decisions still to make
 
 - **Interpret small samples cautiously.** Clustered events and test samples
