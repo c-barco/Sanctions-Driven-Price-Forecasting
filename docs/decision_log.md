@@ -479,6 +479,38 @@ tests of iterations 1 to 6 the smallest adjusted p is 0.226, for a cell where
 the candidate is worse. The five-lag price baselines were therefore not too
 weak: adding medium-term trend does not improve them.
 
+### DL-022 - Sector tags for the 174 relevant releases linked to no asset
+
+*Written on 14 December 2026, before any tag was proposed.* 174 of the 348
+relevant releases reach no asset's sanctions features: 88 have no sector tag
+and 86 carry only tags of sectors outside the seven assets (finance, human
+rights, ...). OFAC titles are generic and the action pages list names only, so
+the sector has to come from the press release.
+
+**Rules for proposing a tag.**
+
+- Source: for OFAC, the Treasury (or State Department) press release linked
+  from the action page; when there is none, the action page itself. For the
+  EU, the Council press release. Documents are saved unchanged under
+  `data/bronze/web/`.
+- A tag names a sector that the measures *target*: designated companies or
+  networks described as operating in it, or a licence for activity in it.
+  Passing mentions (e.g. "funds the war machine") do not count.
+- Vocabulary: energy (oil, gas, LNG, coal, tankers, shadow fleet, price
+  cap), defence (arms, military-industrial base, procurement for weapons,
+  drones, missiles), grain (grain, fertiliser, agriculture), metals, finance,
+  trade, transport, technology, human_rights, territorial_integrity, cyber,
+  media, hybrid, legal. Several tags are allowed.
+- An administrative action (FAQ only, licence extension with no sector,
+  removals with no sector) keeps an empty tag: "no sector" is a valid answer.
+- Tags are proposed from the documents only, never from prices or model
+  results.
+- Proposals go to `data/staging/sector_tag_review.csv` with the evidence
+  sentence. Only rows a person marks `approved` are copied to
+  `data/manual/sanctions_event_attributes.csv` (column `sector_tags`).
+- Any model re-run with the new tags is a new iteration and joins the
+  cumulative Holm family.
+
 ## Constraints and decisions still to make
 
 - **Interpret small samples cautiously.** Clustered events and test samples
