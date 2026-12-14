@@ -511,6 +511,97 @@ the sector has to come from the press release.
 - Any model re-run with the new tags is a new iteration and joins the
   cumulative Holm family.
 
+**DL-022 outcome.** The user reviewed all 174 rows and approved them
+(14 December 2026). 23 releases now link to an asset (BRENT 125 -> 136
+linked releases, WHEAT 17 -> 19, defence 89 -> 99). For three rows left
+undecided the automatic proposal was kept (two defence links: DPRK missile
+procurement, Wagner in Mali; Paks II stays unlinked). Earlier published
+results used the old tags and were not re-run.
+
+### DL-023 - Do sanctions move volatility, news, or tail risk? (three tests)
+
+*Written on 14 December 2026, after the reviewed tags were applied and the
+pipeline was rebuilt, before any of the three analyses was run.* The
+forecasting iterations asked whether sanctions *predict* returns or
+volatility; they did not. These three analyses ask a weaker question: whether
+anything measurably *reacts* on and just after a sanctions release.
+
+Common rules:
+
+- Subsets, as in DL-017 H2: **S** = severity-3 tightening releases, applied
+  to every asset of a sector; **L** = releases whose reviewed `linked_assets`
+  include the asset (energy/grain -> BRENT/WHEAT, defence -> the five defence
+  instruments). Day 0 is the release session (`events_aligned.csv`).
+- Windows [0,1] and [0,5].
+- No data on or after 2026-08-03 (the start of the 63-date hold-out) are used:
+  events whose window reaches that date are dropped.
+- Several releases on one day count once per asset. Event days whose windows
+  overlap form one cluster; t-tests are taken over cluster means (as in
+  DL-017).
+- **Family:** the 22 primary tests below, Holm-adjusted together. As a
+  stricter secondary view they are also added to the cumulative family of
+  iterations 1 to 6 (438 + 22 = 460).
+- **"Works"** means Holm-adjusted p < 0.05 within the 22 tests, in the
+  stated direction. Effects in the other direction are reported, not counted.
+
+**(1) Abnormal volatility after sanctions - 10 tests.**
+
+- Residual e_t: the event study's normal-return model (market model for the
+  defence stocks, constant mean for BRENT/WHEAT), estimated on sessions
+  [-120,-20].
+- Outcome: y_t = log(e_t^2 + c), c = 1% of the mean e^2 over the estimation
+  window.
+- Expected value: a direct HAR regression, fitted by OLS on the estimation
+  window. Its target is the mean of y over the next h sessions (h = 2 for
+  [0,1], 6 for [0,5]). Its regressors are log mean e^2 over the last 1, 5
+  and 22 sessions. It is evaluated at origin day -1, so it uses no
+  event-window data.
+- Abnormal log-variance (ALV) = actual mean y over the window minus the
+  fitted value.
+- Pooled by sector (mean over the sector's assets per event day), then the
+  cluster t-test.
+- Cells: S tightening x {defence, commodity}, L tightening x {defence,
+  commodity}, L easing commodity; x 2 windows.
+- Direction: ALV > 0 for tightening. Easing is two-sided.
+
+**(2) News reaction - 8 tests.**
+
+- Data: `news_daily.csv` (calendar days). Day 0 is the release calendar date.
+- Outcomes:
+  - topic share = topic article count / all articles that day (shares remove
+    the weekday cycle in volume);
+  - sanctions-topic tone.
+- Abnormal = window mean minus the mean over calendar days [-30,-6].
+  Masked coverage days are dropped. An event needs at least 15 observed
+  baseline days and every window day observed.
+- One value per release date. Clusters are overlapping windows in calendar
+  days.
+- Cells:
+  - S tightening -> sanctions share (expected > 0) and sanctions tone
+    (expected < 0);
+  - L tightening linked to BRENT -> energy share (> 0);
+  - L tightening linked to defence -> defence share (> 0);
+  - each x 2 windows.
+- The sanctions-share test is close to a manipulation check: it shows the
+  news data see the releases at all.
+
+**(3) Tail exceedances on sanction days - 4 tests.**
+
+- Forecasts: the walk-forward log-HAR V1 one-day variance forecasts already
+  in `data/gold/models/volatility_predictions.csv`. They use prices only, so
+  the new tags do not change them. They cover 2024-02-20 to before the
+  hold-out.
+- Exceedance on the target session t+1: r_{t+1}^2 > 1.96^2 x forecast (a
+  two-sided 5% normal band).
+- Event indicator: the target session is day 0 or 1 of a release in the
+  subset for that asset.
+- Test: OLS of the exceedance indicator on the event indicator, on the
+  asset-day panel of a sector, with standard errors clustered by date.
+- Cells: S tightening and L tightening x {defence, commodity}, window [0,1]
+  only.
+- Direction: more exceedances on event days. Few event days fall in this
+  window, so power is low.
+
 ## Constraints and decisions still to make
 
 - **Interpret small samples cautiously.** Clustered events and test samples
