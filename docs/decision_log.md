@@ -105,19 +105,27 @@ information before it would have been observable. See
 
 ### DL-009 - Use an event-study design that separates anticipation and reaction
 
-**Decision.** For each event, estimate normal returns from the most recent 100
-clean sessions ending 20 sessions before the event, searched within the last 250
-sessions; sessions inside any other event's CAR window are excluded from
-estimation. Stocks and ETFs use a market model against their configured
+**Decision.** For each event, estimate normal returns on the fixed window of
+sessions -120 to -21 before the event (at least 60 observations). Stocks and
+ETFs use a market model against their configured
 benchmark (forward-filled onto the asset's own sessions); commodity futures use
 a constant-mean model. Returns are computed on each asset's own trading
 calendar. Report cumulative abnormal returns over `[-1,0]`, `[0,1]`, and
 `[0,5]`. Count same-day events once, and base inference on a t-statistic
-clustered over events whose CAR windows overlap.
+clustered over events whose CAR windows overlap. As a robustness check, a second
+run removes the CAR-window sessions of severity-3 releases from every
+estimation sample (searching up to 250 sessions back to refill it). The
+pipeline writes per-asset, per-year coverage and warns when an asset loses more
+than 10% of its events.
 
 **Rationale.** The windows expose anticipation, immediate reaction, and roughly
-one trading week. Excluding contaminated sessions keeps earlier sanctions out
-of the normal-return model; the clustered statistic avoids treating overlapping
+one trading week. Releases arrive every three to four sessions, so the CAR
+windows of all events cover more than 80% of the calendar. An earlier version
+excluded every one of them from estimation; that left no clean data after
+2022 and silently restricted the study to January 2022 - January 2023
+(corrected December 2026). Other events inside the fixed window mostly add
+noise to the normal-return model; excluding only the largest releases checks
+that they do not bias it. The clustered statistic avoids treating overlapping
 events as independent evidence. Clusters are weighted equally, so the
 clustered t can differ in sign from the event-weighted mean when one cluster is
 extreme. See [config.py](../sanctions_forecasting/config.py) and
@@ -254,6 +262,79 @@ designation counts stated in Council titles fill blank `n_designated` values. Se
 [events.py](../sanctions_forecasting/events.py),
 [features_models.py](../sanctions_forecasting/features_models.py) and
 [PIPELINE.md](PIPELINE.md).
+
+### DL-017 - Pre-registered follow-up tests: volatility and targeted event study
+
+*Written on 14 December 2026, before either analysis was run.* The return
+forecasts and the all-events event study found nothing (see
+`reports/RESULTS.md`). These two follow-ups are fixed here in advance so that
+they cannot be tuned to the data.
+
+**H1 - Volatility.** Sanctions and news may change how risky an asset is rather
+than which way it moves; daily absolute returns are strongly autocorrelated,
+returns are not.
+
+- Target: realised volatility over the next *h* sessions,
+  sqrt(mean of squared daily returns t+1..t+h), for *h* = 1 and 5.
+- Baseline V1 is a HAR model: root-mean-square returns over the last 1, 5 and
+  22 sessions, all known at close *t*. V2 adds the M1 GDELT features, V3 the
+  M2 sanctions features, V4 both. V0 (the last 22-session volatility, no
+  fitting) is reported for reference only.
+- Same walk-forward folds, embargo, purging, origin convention and Ridge
+  estimator as the return models.
+- Primary loss: QLIKE on variance (log f^2 + y^2/f^2); secondary: MSE on
+  variance. Both are robust to the noisy squared-return proxy.
+- **Primary tests (12):** Diebold-Mariano (HAC, Harvey) on the QLIKE loss
+  difference V1 - Vk, pooled by sector (each date's loss difference averaged
+  over the sector's assets), for V2, V3, V4 x defence/commodity x h = 1, 5.
+  Holm over these 12. Per-asset tests (42) are secondary, Holm over 42.
+
+**H2 - Targeted event study.** Averaging every release over every asset mixes
+small listings with embargoes and energy sanctions with defence stocks.
+
+- Same CARs as the main event study (fixed estimation window, sessions
+  -120..-21), windows `[0,1]` and `[0,5]`.
+- Subsets: (S) severity-3 tightening releases, all assets of a sector;
+  (L) releases whose `linked_assets` include the asset.
+- Pooled by sector: each event's CAR is averaged over the sector's (linked)
+  assets; events with overlapping windows form clusters; t-statistic on the
+  cluster means.
+- **Primary tests (10):** S tightening x 2 sectors x 2 windows; L tightening
+  x 2 sectors x 2 windows; L easing x commodity x 2 windows. Holm over these 10.
+  Defence-linked easing (7 releases) is too small to test and is shown only.
+- Per-asset CARs are plotted for all seven assets as description, not tests.
+
+**Decision rule.** An effect is claimed only if it survives Holm in its primary
+family. Results are reported whatever they show. The final 63-date hold-out is
+not used here.
+
+**Implementation details fixed before the first run.** The HAR regressors and
+the target enter as variances (mean squared returns; the squares of the RMS
+values above), which is the standard HAR-RV form and gives the variance
+forecast QLIKE needs. Forecasts are floored at 1% of the training-window mean
+variance so QLIKE stays finite. Same-day releases count once per asset; for
+pooling, event days are placed on the weekday calendar to form clusters.
+
+**Results (14 December 2026; `python scripts/run_followups.py`).**
+
+- H1: 0 of 12 primary tests significant after Holm (all Holm p >= 0.26). The
+  four smallest raw p-values all point to the larger model forecasting *worse*.
+  Per asset: 0 of 42 after Holm.
+- H2: 0 of 10 primary tests significant after Holm; smallest raw p = 0.28.
+  Per asset: no raw p < 0.05 in 42 cells.
+
+**Deviation found after the run, reported separately.** The offline test with a
+planted news-driven volatility signal showed that the linear-in-variance model
+can forecast a non-positive variance (13% of test days in that test, 0.4-0.5%
+for V2/V4 on the real data, concentrated in RTX in April 2025). Those days hit
+the floor and QLIKE punishes them heavily, so the pre-registered QLIKE test
+misses a signal that MSE and a log specification find. A robustness run fits
+the same models on log variance (HAR regressors in logs, Duan smearing); it is
+labelled `post_hoc_robustness` in `results/volatility_significance.csv` and
+does not enter the decision rule. Its only Holm-significant cell is V3 for
+commodities at h = 1, where sanctions make the forecast *worse*
+(DM = -3.40, Holm p = 0.009). Conclusion unchanged: no evidence that news or
+sanctions improve volatility forecasts.
 
 ## Constraints and decisions still to make
 

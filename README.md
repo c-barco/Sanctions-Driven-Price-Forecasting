@@ -31,6 +31,7 @@ pip install -r requirements.txt      # this package, editable, with pinned versi
 python scripts/download_prices.py    # bronze price cache (network)
 python scripts/run_pipeline.py       # silver + gold; add --offline to use only cached bronze data
 python scripts/run_evaluation.py     # walk-forward evaluation -> results/
+python scripts/run_followups.py      # pre-registered volatility + targeted event study (DL-017) -> results/
 python -m pytest -q                  # offline tests
 ```
 
@@ -38,7 +39,7 @@ python -m pytest -q                  # offline tests
 
 ```
 sanctions_forecasting/   importable package; CLIs in sanctions_forecasting/cli/
-scripts/                 entry points: run_pipeline, run_evaluation, download_prices, update_eu_calendar
+scripts/                 entry points: run_pipeline, run_evaluation, run_followups, download_prices, update_eu_calendar, plot_current_state
 tests/                   offline test suite
 config/config.yaml       analysis window, instruments, GDELT filters
 data/                    bronze / silver / gold (rebuilt, gitignored), manual (curated, tracked), staging (review, gitignored)

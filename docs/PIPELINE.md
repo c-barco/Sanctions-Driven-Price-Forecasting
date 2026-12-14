@@ -36,7 +36,7 @@ All pipeline data live at the repository root in `data/`.
 | Silver | Validated and standardised tables | `silver/prices/prices_clean.csv`, `silver/prices/returns.csv`, `silver/news/gdelt_articles.csv`, `silver/sanctions/` |
 | Gold | Analysis-ready features, event studies and quality checks | `gold/news/news_daily.csv`, `gold/features/`, `gold/event_study/`, `gold/quality/` |
 | Staging | Generated files awaiting human review (gitignored) | `staging/eu_events_candidates.csv`, notebook scratch output |
-| `results/` (repo root) | Published, tracked copy of the walk-forward evaluation and the event-study summary | written only by `scripts/run_evaluation.py` |
+| `results/` (repo root) | Published, tracked copy of the walk-forward evaluation, the event-study summary and the DL-017 follow-ups | written only by `scripts/run_evaluation.py` and `scripts/run_followups.py` |
 
 `data/manual/eu_events_manual.csv` is a curated source input, rather than a derived layer. It remains editable by hand and is combined with the scraped Council material in the silver sanctions table. The pipeline never writes to `data/manual/`; only `update_eu_calendar.py --merge-reviewed` changes the calendar, and only with rows a reviewer marked `approved`.
 
@@ -81,6 +81,9 @@ python scripts/run_pipeline.py
 
 # Walk-forward model evaluation; writes the published copy in results/.
 python scripts/run_evaluation.py
+
+# Pre-registered follow-ups (DL-017): volatility forecasts and targeted event study.
+python scripts/run_followups.py
 
 # Offline checks.
 python -m pytest -q
@@ -287,7 +290,19 @@ of the full run.
   three binomial standard errors (using effective sample size *n/h*) of the
   majority-class rate.
 - **Event study.** `run_pipeline.py` writes the event study to gold;
-  `run_evaluation.py` copies its summary to `results/event_study.csv`.
+  `run_evaluation.py` copies its summary to `results/event_study.csv` and the
+  robustness variant (severity-3 windows excluded from estimation) to
+  `results/event_study_excl_major.csv`. `run_evaluation.py --event-study-only`
+  re-exports just these two files. Normal returns use the fixed window of
+  sessions -120 to -21; `data/gold/quality/event_study_coverage.csv` shows
+  how many events per asset and year received a CAR, and the pipeline warns
+  if an asset loses more than 10%.
+- **Follow-up tests (DL-017).** `run_followups.py` forecasts realised variance
+  with a HAR model with and without news/sanctions (same folds as above; QLIKE
+  loss; Diebold-Mariano pooled by sector, Holm) and re-tests the event study on
+  severity-3 and sector-linked releases, pooled by sector. Volatility forecasts
+  go to `data/gold/models/volatility_predictions.csv`, the targeted CARs to
+  `data/gold/event_study/`, and the summary tables to `results/`.
 
 ```powershell
 python scripts/run_evaluation.py
@@ -304,6 +319,7 @@ python scripts/run_evaluation.py
 | 5. Align events and run event study | silver prices/sanctions | `events.py`, `event_study.py` | gold event-study tables |
 | 6. Build forecasting panel | silver/gold inputs | `features_models.py` | gold feature panel |
 | 7. Walk-forward evaluation | gold panel + event-study summary | `cli/run_evaluation.py`, `evaluate.py` | `results/` (published copy) |
+| 8. Follow-up tests (DL-017) | gold panel, gold CARs, silver events | `cli/run_followups.py`, `volatility.py`, `targeted_event_study.py` | gold `models/`, `event_study/`; `results/` |
 
 Module paths are relative to `sanctions_forecasting/`.
 
