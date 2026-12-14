@@ -246,6 +246,22 @@ def main(argv: list[str] | None = None) -> int:
         es.summarize_cars(cars).to_csv(config.GOLD_EVENT_STUDY_SUMMARY, index=False)
         es.summarize_cars(es.explode_sectors(cars), by=("asset", "sector", "direction", "window")) \
             .to_csv(config.GOLD_EVENT_STUDY_BY_SECTOR, index=False)
+    # Coverage: an event without any CAR must be visible, never silently lost.
+    config.GOLD_QUALITY.mkdir(parents=True, exist_ok=True)
+    coverage = es.event_study_coverage(aligned, cars)
+    coverage.to_csv(config.GOLD_EVENT_STUDY_COVERAGE, index=False)
+    coverage_problems = es.coverage_warnings(coverage)
+    for problem in coverage_problems:
+        log.warning("Event study dropped events: %s (see %s)", problem, config.GOLD_EVENT_STUDY_COVERAGE)
+    # Robustness: also keep the windows of severity-3 releases out of estimation.
+    if "severity" in relevant:
+        major = relevant.loc[pd.to_numeric(relevant["severity"], errors="coerce") >= 3, "event_id"]
+        robust = es.attach_event_info(
+            es.run_event_study(aligned, analysis_prices, exclude_event_ids=major), relevant
+        )
+        robust.to_csv(config.GOLD_EVENT_STUDY_CARS_EXCL_MAJOR, index=False)
+        if not robust.empty:
+            es.summarize_cars(robust).to_csv(config.GOLD_EVENT_STUDY_SUMMARY_EXCL_MAJOR, index=False)
 
     # 6. Gold modelling panel. Models are evaluated only by run_evaluation.py
     # (expanding walk-forward folds); the former single-split ablation was
@@ -258,6 +274,10 @@ def main(argv: list[str] | None = None) -> int:
 
     pd.set_option("display.width", 200, "display.max_columns", 20)
     print("\nEvents per direction:\n", relevant["direction"].value_counts().to_string())
+    totals = coverage[["n_aligned", "n_with_car"]].sum() if not coverage.empty else None
+    if totals is not None:
+        print(f"\nEvent study coverage: {int(totals['n_with_car'])} of {int(totals['n_aligned'])} "
+              f"asset-event pairs have a CAR" + ("" if not coverage_problems else "  ** WARNING: see log **"))
     if not cars.empty:
         print("\nAverage CAR by asset and direction (reaction window [0,1]):")
         summary = es.summarize_cars(cars)

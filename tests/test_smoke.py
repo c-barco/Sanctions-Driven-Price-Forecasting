@@ -329,8 +329,8 @@ def test_config_rejects_an_instrument_without_topics_or_sectors():
 
 def test_event_study_uses_own_calendar_constant_mean_and_clean_estimation_sample(monkeypatch):
     """Regressions M-03/M-04/M-12: commodities use a constant mean, an asset
-    holiday does not drop the next event, and other events' windows are kept
-    out of the estimation sample."""
+    holiday does not drop the next event, and excluded events' windows are kept
+    out of the estimation sample in the robustness variant."""
     dates = pd.bdate_range("2021-01-01", periods=320)
     rng = np.random.default_rng(3)
     market = rng.normal(0.0003, 0.01, len(dates))
@@ -356,12 +356,42 @@ def test_event_study_uses_own_calendar_constant_mean_and_clean_estimation_sample
     assert (lmt["benchmark"] == "SPY").all()
     brent = cars[cars.asset == "BRENT"]
     assert (brent["benchmark"] == "constant_mean").all() and (brent["beta"] == 0.0).all()
-    # With a 100-session lookback, E2's 7-session reaction window (-1..+5)
-    # lies inside E1's estimation range and must be removed from it.
+    # Default: the classic fixed window (sessions -120..-21), even though E2
+    # falls inside it.
+    e1 = cars[(cars.asset == "LMT") & (cars.event_id == "E1")]
+    assert (e1["n_estimation"] == 100).all()
+    # Robustness variant: with E2 excluded and a 100-session lookback, E2's
+    # 7-session reaction window (-1..+5) is removed from E1's estimation range.
     monkeypatch.setattr(es, "ESTIMATION_LOOKBACK", 100)
-    narrow = es.run_event_study(aligned, prices, min_obs=60)
+    narrow = es.run_event_study(aligned, prices, min_obs=60, exclude_event_ids={"E2"})
     e1 = narrow[(narrow.asset == "LMT") & (narrow.event_id == "E1")]
     assert e1["n_estimation"].iloc[0] == 100 - 7
+
+
+def test_event_study_keeps_every_event_when_events_are_dense():
+    """Regression: excluding every event's window from estimation left no clean
+    data once releases arrived every few sessions, so the real study silently
+    kept only 2022.  With one event every 3 sessions every event must get a CAR,
+    and the coverage check must flag an asset that loses events."""
+    dates = pd.bdate_range("2021-01-01", periods=900)
+    rng = np.random.default_rng(11)
+    market = rng.normal(0.0003, 0.01, len(dates))
+    prices = pd.DataFrame({"SPY": 100 * np.cumprod(1 + market),
+                           "LMT": 100 * np.cumprod(1 + market + rng.normal(0, 0.005, len(dates)))}, index=dates)
+    days = dates[130:880:3]
+    aligned = pd.DataFrame({"event_id": [f"E{i}" for i in range(len(days))], "asset": "LMT", "event_day": days})
+
+    cars = es.run_event_study(aligned, prices)
+    coverage = es.event_study_coverage(aligned, cars)
+    assert coverage["n_with_car"].sum() == len(days)
+    assert es.coverage_warnings(coverage) == []
+
+    # Excluding every event's window reproduces the old failure, and the
+    # coverage check reports it instead of letting it pass silently.
+    starved = es.run_event_study(aligned, prices, exclude_event_ids=set(aligned["event_id"]))
+    starved_coverage = es.event_study_coverage(aligned, starved)
+    assert starved_coverage["n_with_car"].sum() < 0.5 * len(days)
+    assert es.coverage_warnings(starved_coverage) and "LMT" in es.coverage_warnings(starved_coverage)[0]
 
 
 def test_cluster_robust_t_stat_merges_overlapping_event_windows():

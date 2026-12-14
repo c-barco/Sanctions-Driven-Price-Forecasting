@@ -13,10 +13,19 @@ Returns are computed on each asset's own trading calendar, and the benchmark
 return is measured over the same interval (the benchmark's last close on or
 before each asset session), so exchange holidays never drop an event.
 
-Sanctions releases cluster in time.  The estimation sample therefore skips
-sessions inside any other event's CAR windows, and :func:`summarize_cars`
-reports a cluster-robust t-statistic in which events with overlapping windows
-form one cluster.
+The estimation sample is the classic fixed window ``config.EST_WINDOW``
+(sessions -120 to -21).  Sanctions releases arrive every three to four
+sessions on average, so the CAR windows of all events cover more than 80% of
+the calendar: excluding every one of them leaves no clean estimation data after
+2022 (the mistake corrected in December 2026).  As a robustness check,
+``exclude_event_ids`` removes only the windows of the listed events (the
+pipeline passes the severity-3 releases) and searches back up to
+``ESTIMATION_LOOKBACK`` sessions for a full clean sample.
+
+:func:`event_study_coverage` reports how many aligned events received a CAR,
+so silently dropped events are visible.  :func:`summarize_cars` reports a
+cluster-robust t-statistic in which events with overlapping windows form one
+cluster.
 
 The sign of the average CAR answers 'good or bad, for which asset'.
 """
@@ -29,8 +38,12 @@ from scipy import stats
 from sanctions_forecasting import config
 
 
-#: Sessions searched backwards for a clean estimation sample.
+#: Sessions searched backwards for a clean estimation sample when some events'
+#: windows are excluded (robustness variant only).
 ESTIMATION_LOOKBACK = 250
+#: Share of aligned events an asset may lose (no CAR at all) before the
+#: pipeline warns.  Losses come from missing price history or estimation data.
+MAX_EVENT_DROP_SHARE = 0.10
 
 
 def benchmark_for(asset: str) -> str | None:
@@ -59,8 +72,14 @@ def _event_window_span(windows) -> tuple[int, int]:
 
 
 def run_event_study(aligned: pd.DataFrame, prices: pd.DataFrame, windows=None, est=None,
-                    min_obs: int | None = None) -> pd.DataFrame:
-    """CAR for every (event, asset, window). ``aligned`` comes from events.align_events()."""
+                    min_obs: int | None = None, exclude_event_ids=None) -> pd.DataFrame:
+    """CAR for every (event, asset, window). ``aligned`` comes from events.align_events().
+
+    By default the normal-return model is estimated on the fixed window ``est``.
+    ``exclude_event_ids`` (robustness) drops the CAR-window sessions of those
+    events from every estimation sample and looks further back to refill it.
+    """
+    excluded = set(exclude_event_ids) if exclude_event_ids is not None else set()
     windows = windows or config.CAR_WINDOWS
     est = est or config.EST_WINDOW
     min_obs = min_obs or config.MIN_EST_OBS
@@ -75,9 +94,9 @@ def run_event_study(aligned: pd.DataFrame, prices: pd.DataFrame, windows=None, e
         bench_name = benchmark_for(asset)
         b = benchmark_returns(prices, bench_name, s.index) if bench_name and bench_name in prices else None
 
-        # Positions of every event session of this asset, used to keep other
-        # events' reaction windows out of each estimation sample.
-        event_positions = sorted({s.index.get_loc(day) for day in grp["event_day"].dropna() if day in s.index})
+        # Sessions inside the CAR windows of excluded events (none by default).
+        event_positions = sorted({s.index.get_loc(day) for day, event_id in zip(grp["event_day"], grp["event_id"])
+                                  if event_id in excluded and pd.notna(day) and day in s.index})
         contaminated = np.zeros(len(s), dtype=bool)
         for position in event_positions:
             contaminated[max(position + span_lo, 0):position + span_hi + 1] = True
@@ -87,8 +106,9 @@ def run_event_study(aligned: pd.DataFrame, prices: pd.DataFrame, windows=None, e
                 continue
             i = s.index.get_loc(r.event_day)
             # The most recent `estimation_length` clean sessions that end at
-            # i + est[1], searching back at most ESTIMATION_LOOKBACK sessions.
-            candidates = np.arange(max(i + est[1] - ESTIMATION_LOOKBACK, 0), max(i + est[1], 0))
+            # i + est[1].  With nothing excluded this is exactly the fixed window.
+            lookback = ESTIMATION_LOOKBACK if excluded else estimation_length
+            candidates = np.arange(max(i + est[1] - lookback, 0), max(i + est[1], 0))
             candidates = candidates[~contaminated[candidates]][-estimation_length:]
             y = s.iloc[candidates]
             if b is not None:
@@ -117,6 +137,28 @@ def run_event_study(aligned: pd.DataFrame, prices: pd.DataFrame, windows=None, e
                             "n_estimation": int(len(y))})
     return pd.DataFrame(out, columns=["event_id", "asset", "event_day", "event_position", "benchmark",
                                       "window", "car", "beta", "alpha", "n_estimation"])
+
+
+def event_study_coverage(aligned: pd.DataFrame, cars: pd.DataFrame) -> pd.DataFrame:
+    """Per asset and year: aligned events, events with at least one CAR, share dropped."""
+    base = aligned.dropna(subset=["event_day"]).drop_duplicates(["event_id", "asset"]).copy()
+    if base.empty:
+        return pd.DataFrame(columns=["asset", "year", "n_aligned", "n_with_car", "share_dropped"])
+    base["year"] = pd.to_datetime(base["event_day"]).dt.year
+    done = set() if cars.empty else set(map(tuple, cars.dropna(subset=["car"])[["event_id", "asset"]].to_numpy()))
+    base["has_car"] = [(e, a) in done for e, a in zip(base["event_id"], base["asset"])]
+    out = base.groupby(["asset", "year"]).agg(n_aligned=("event_id", "size"), n_with_car=("has_car", "sum")).reset_index()
+    out["share_dropped"] = (1 - out["n_with_car"] / out["n_aligned"]).round(3)
+    return out
+
+
+def coverage_warnings(coverage: pd.DataFrame, max_drop: float = MAX_EVENT_DROP_SHARE) -> list[str]:
+    """Assets that lost more than ``max_drop`` of their aligned events."""
+    totals = coverage.groupby("asset")[["n_aligned", "n_with_car"]].sum()
+    dropped = 1 - totals["n_with_car"] / totals["n_aligned"]
+    return [f"{asset}: {int(totals.loc[asset, 'n_aligned'] - totals.loc[asset, 'n_with_car'])} of "
+            f"{int(totals.loc[asset, 'n_aligned'])} events ({share:.0%}) have no CAR"
+            for asset, share in dropped.items() if share > max_drop]
 
 
 def attach_event_info(cars: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
