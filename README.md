@@ -34,6 +34,8 @@ python scripts/run_evaluation.py     # walk-forward evaluation -> results/
 python scripts/run_followups.py      # pre-registered volatility + targeted event study (DL-017) -> results/
 python scripts/download_gpr.py       # Geopolitical Risk index -> data/bronze/gpr/ (network)
 python scripts/run_iterations.py --iteration 3   # iterative evaluation, 3..6 (reports/ITERATIONS.md)
+python scripts/fetch_sanction_documents.py       # press releases of unlinked releases -> data/bronze/web/documents/ (network)
+python scripts/review_sector_tags.py --build     # proposed sector tags -> data/staging/ for human review (DL-022)
 python -m pytest -q                  # offline tests
 ```
 

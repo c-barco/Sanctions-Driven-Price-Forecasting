@@ -105,8 +105,12 @@ _LISTED = re.compile(_COUNT + r"\s+(?:additional\s+|further\s+|more\s+)?"
 
 
 def normalise_sector_tags(tags: str) -> str:
-    """Map synonyms onto the canonical sector vocabulary, keeping order and other tags."""
-    parts = [part.strip().lower() for part in str(tags or "").split(";") if part.strip()]
+    """Map synonyms onto the canonical sector vocabulary, keeping order and other tags.
+
+    ``none`` (a reviewed "no sector", DL-022) becomes an empty tag.
+    """
+    parts = [part.strip().lower() for part in str(tags or "").split(";")
+             if part.strip() and part.strip().lower() not in {"none", "nan"}]
     return ";".join(dict.fromkeys(SECTOR_CANONICAL.get(part, part) for part in parts))
 
 
@@ -299,11 +303,17 @@ def add_attributes(df: pd.DataFrame, overrides: pd.DataFrame | None = None) -> p
         ["mixed", "new", "ease", "extend"], default="other")
     df["anticipated"] = pd.NA
     df["effective_date"] = df["ojl_date"] if "ojl_date" in df else pd.NA
-    df["linked_assets"] = df["sector_tags"].map(linked_assets)
     overrides = load_attribute_overrides() if overrides is None else overrides
+    key = df["url"].fillna("").astype(str).str.rstrip("/")
+    ov = (overrides.assign(url=overrides["url"].astype(str).str.rstrip("/")).drop_duplicates("url").set_index("url")
+          if not overrides.empty else pd.DataFrame())
+    # Reviewed sector tags (DL-022) replace the derived ones before assets are
+    # linked, so they reach the sanctions features and the event study alike.
+    if "sector_tags" in ov:
+        reviewed = key.map(ov["sector_tags"]).replace("", pd.NA)
+        df["sector_tags"] = reviewed.where(reviewed.notna(), df["sector_tags"]).map(normalise_sector_tags)
+    df["linked_assets"] = df["sector_tags"].map(linked_assets)
     if not overrides.empty:
-        key = df["url"].fillna("").astype(str).str.rstrip("/")
-        ov = overrides.assign(url=overrides["url"].astype(str).str.rstrip("/")).drop_duplicates("url").set_index("url")
         for col in ATTRIBUTE_COLUMNS:
             if col in ov:
                 values = key.map(ov[col]).replace("", pd.NA)

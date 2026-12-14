@@ -59,3 +59,10 @@ records, not new designations; those actions are not tagged as designations.
 Hand-entered overrides for derived event attributes (`severity`,
 `anticipated`, `effective_date`, `measure_types`, ...), keyed by source URL.
 Blank cells keep the derived value. Add a `notes` reason for every override.
+
+`sector_tags` holds reviewed sector tags (decision log DL-022); they replace
+the derived tags before assets are linked, so they change both the sanctions
+features and the event study. `none` records a reviewed "no sector". Rows are
+added by `python scripts/review_sector_tags.py --apply-approved`, which copies
+only the rows a reviewer marked `approved` in
+`data/staging/sector_tag_review.csv`.
