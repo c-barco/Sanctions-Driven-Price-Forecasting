@@ -129,3 +129,18 @@ def test_gpr_features_use_only_index_days_before_the_origin():
     changed = gpr.copy(); changed.loc[monday:, "GPRD"] *= 5
     again = itf.add_gpr_features(data, changed).set_index("date")
     assert np.isclose(again.loc[monday, "known_gpr_log7"], expected)
+
+
+def test_trend_features_use_only_closes_up_to_the_origin():
+    dates = pd.bdate_range("2023-01-02", periods=200)
+    rng = np.random.default_rng(4)
+    prices = pd.DataFrame({"LMT": 100 * np.exp(np.cumsum(rng.normal(0, 0.01, 200)))}, index=dates)
+    data = pd.DataFrame({"date": dates[150:180], "asset": "LMT"})
+    out = itf.add_trend_features(data, prices).set_index("date")
+    t = dates[160]
+    p = prices["LMT"]
+    assert np.isclose(out.loc[t, "known_trend_mom60"], np.log(p.loc[t] / p.iloc[160 - 60]))
+    assert np.isclose(out.loc[t, "known_trend_ma50_gap"], np.log(p.loc[t] / p.iloc[111:161].mean()))
+    changed = prices.copy(); changed.iloc[161:] *= 3
+    again = itf.add_trend_features(data, changed).set_index("date")
+    assert np.allclose(out.loc[:t, list(itf.TREND_FEATURES)], again.loc[:t, list(itf.TREND_FEATURES)])

@@ -469,6 +469,16 @@ could really be trend.
   mean the baselines should include trend; only (b) answers the project's
   question.
 
+**Iteration 6 result (`results/iterations/it06_tests.csv`): not good.** 6 of 56
+tests have raw p < 0.05, 5 with the candidate worse. Trend as a predictor (a)
+makes volatility forecasts worse (WHEAT h5 p = 0.0005, BRENT h1 p = 0.004,
+BRENT h5 p = 0.016) and does not help returns (LMT h1 worse, p = 0.009). With
+trend as a control (b), news and sanctions help in one cell (WHEAT volatility
+h5, p = 0.017) and hurt in one (BRENT volatility h1). With Holm over the 438
+tests of iterations 1 to 6 the smallest adjusted p is 0.226, for a cell where
+the candidate is worse. The five-lag price baselines were therefore not too
+weak: adding medium-term trend does not improve them.
+
 ## Constraints and decisions still to make
 
 - **Interpret small samples cautiously.** Clustered events and test samples

@@ -115,11 +115,12 @@ p = 0.28), and no per-asset cell has a raw p < 0.05. Chart:
 
 ## Iterative evaluation (DL-018 to DL-020)
 
-Three further pre-registered iterations (severe sanctions matched to the
-affected asset, topic-filtered GDELT tone surprise, and the Caldara-Iacoviello
-Geopolitical Risk index as predictor and as control) are reported in
-`reports/ITERATIONS.md`. None is good: with Holm over all 382 tests of the
-five iterations, the smallest adjusted p is 0.28.
+Four further pre-registered iterations (severe sanctions matched to the
+affected asset, topic-filtered GDELT tone surprise, the Caldara-Iacoviello
+Geopolitical Risk index, and medium-term price trend, the last two as
+predictor and as control) are reported in `reports/ITERATIONS.md`. None is
+good: with Holm over all 438 tests of the six iterations, the smallest
+adjusted p is 0.23, for a cell where the candidate is worse.
 
 ## Conclusion
 

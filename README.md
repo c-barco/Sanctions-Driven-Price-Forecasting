@@ -33,7 +33,7 @@ python scripts/run_pipeline.py       # silver + gold; add --offline to use only 
 python scripts/run_evaluation.py     # walk-forward evaluation -> results/
 python scripts/run_followups.py      # pre-registered volatility + targeted event study (DL-017) -> results/
 python scripts/download_gpr.py       # Geopolitical Risk index -> data/bronze/gpr/ (network)
-python scripts/run_iterations.py --iteration 3   # iterative evaluation, 3..5 (reports/ITERATIONS.md)
+python scripts/run_iterations.py --iteration 3   # iterative evaluation, 3..6 (reports/ITERATIONS.md)
 python -m pytest -q                  # offline tests
 ```
 

@@ -131,3 +131,31 @@ def add_gpr_features(data: pd.DataFrame, gpr: pd.DataFrame) -> pd.DataFrame:
     for column in GPR_FEATURES:
         out[column] = joined.set_index("index")[column].reindex(out.index)
     return out.sort_values(["asset", "date"]).reset_index(drop=True)
+
+
+# --------------------------------------------------------------------------
+# Iteration 6: medium-term price trend (DL-021)
+# --------------------------------------------------------------------------
+TREND_FEATURES = ("known_trend_mom20", "known_trend_mom60", "known_trend_mom120", "known_trend_ma50_gap")
+
+
+def trend_features(prices: pd.Series) -> pd.DataFrame:
+    """Trend features of one adjusted-close series, each using closes up to and including t."""
+    log_price = np.log(prices.dropna().astype(float))
+    out = pd.DataFrame(index=log_price.index)
+    for window in (20, 60, 120):
+        out[f"known_trend_mom{window}"] = log_price - log_price.shift(window)
+    level = np.exp(log_price)
+    out["known_trend_ma50_gap"] = log_price - np.log(level.rolling(50, min_periods=50).mean())
+    return out
+
+
+def add_trend_features(data: pd.DataFrame, prices: pd.DataFrame) -> pd.DataFrame:
+    """Join each asset's trend features on its own trading dates."""
+    out = []
+    for asset, frame in data.groupby("asset", sort=False):
+        if asset not in prices:
+            raise ValueError(f"No silver prices for {asset}.")
+        features = trend_features(prices[asset])
+        out.append(frame.merge(features, left_on="date", right_index=True, how="left", validate="one_to_one"))
+    return pd.concat(out).sort_values(["asset", "date"]).reset_index(drop=True)

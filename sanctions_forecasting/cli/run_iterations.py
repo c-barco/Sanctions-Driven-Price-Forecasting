@@ -50,7 +50,18 @@ def iteration_5(data: pd.DataFrame) -> tuple[pd.DataFrame, list[xp.Experiment]]:
     ]
 
 
-ITERATIONS = {3: iteration_3, 4: iteration_4, 5: iteration_5}
+def iteration_6(data: pd.DataFrame) -> tuple[pd.DataFrame, list[xp.Experiment]]:
+    prices = pd.read_csv(config.SILVER_PRICES, index_col=0, parse_dates=True)
+    data = itf.add_trend_features(data, prices)
+    news_and_sanctions = tuple(ev.GDELT_MODEL_FEATURES) + tuple(ev.SANCTION_MODEL_FEATURES)
+    return data, [
+        xp.Experiment(6, "(a) B1/V1 + trend", lambda asset: itf.TREND_FEATURES),
+        xp.Experiment(6, "(b) B1/V1 + trend + news and sanctions vs B1/V1 + trend",
+                      lambda asset: news_and_sanctions, controls=lambda asset: itf.TREND_FEATURES),
+    ]
+
+
+ITERATIONS = {3: iteration_3, 4: iteration_4, 5: iteration_5, 6: iteration_6}
 
 
 def earlier_tests() -> pd.DataFrame:

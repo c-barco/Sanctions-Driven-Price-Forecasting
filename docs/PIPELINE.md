@@ -320,7 +320,7 @@ python scripts/run_evaluation.py
 | 6. Build forecasting panel | silver/gold inputs | `features_models.py` | gold feature panel |
 | 7. Walk-forward evaluation | gold panel + event-study summary | `cli/run_evaluation.py`, `evaluate.py` | `results/` (published copy) |
 | 8. Follow-up tests (DL-017) | gold panel, gold CARs, silver events | `cli/run_followups.py`, `volatility.py`, `targeted_event_study.py` | gold `models/`, `event_study/`; `results/` |
-| 9. Iterations (DL-018 to DL-020) | gold panel, silver events, bronze GPR | `cli/run_iterations.py`, `experiments.py`, `iteration_features.py`, `gpr.py` | gold `models/iterations/`; `results/iterations/` |
+| 9. Iterations (DL-018 to DL-021) | gold panel, silver events, bronze GPR | `cli/run_iterations.py`, `experiments.py`, `iteration_features.py`, `gpr.py` | gold `models/iterations/`; `results/iterations/` |
 
 Module paths are relative to `sanctions_forecasting/`.
 

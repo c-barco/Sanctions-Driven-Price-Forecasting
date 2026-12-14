@@ -1,19 +1,21 @@
 # Iteraciones de evaluación (14 de diciembre de 2026)
 
 Ciclo de hasta 8 iteraciones para buscar un modelo con noticias (GDELT) o
-sanciones que supere a su propio modelo de solo precios. Cada iteración se
-registró en `docs/decision_log.md` **antes** de correrla (DL-017 a DL-020), con
+sanciones que supere a su propio modelo de solo precios. Las iteraciones 1 a
+5 cubren las cuatro ideas propuestas; la 6 (tendencia de mediano plazo) se
+añadió después a pedido. Cada iteración se registró en
+`docs/decision_log.md` **antes** de correrla (DL-017 a DL-021), con
 los mismos folds walk-forward (504 fechas iniciales, bloques de 21, embargo de
 5, purga). Los 63 días finales del *hold-out* **no se usaron**.
 
 **Criterio de "bueno".** El candidato debe tener menor pérdida que su modelo de
 solo precios **y** p < 0,05 tras Holm, calculado sobre **todas** las pruebas
-acumuladas de todas las iteraciones (382 al final), **y** debe pasar la prueba
+acumuladas de todas las iteraciones (438 al final), **y** debe pasar la prueba
 de fuga: al permutar las variables añadidas, la ganancia tiene que
 desaparecer.
 
-**Resultado: ninguna iteración es buena.** El p ajustado más bajo de las 382
-pruebas es 0,28.
+**Resultado: ninguna iteración es buena.** El p ajustado más bajo de las 438
+pruebas es 0,23, y corresponde a una celda donde el candidato es **peor**.
 
 ## Punto de partida: resultado actual
 
@@ -52,8 +54,8 @@ Este es el resultado que motivó las iteraciones. Viene de `reports/RESULTS.md`,
 - **Volatilidad:** la métrica es QLIKE sobre la varianza realizada de las
   próximas 1 o 5 sesiones. El "cambio" es la reducción de QLIKE frente a V1
   (HAR); **positivo = mejor**.
-- **p ajustado:** el menor p de Holm de la fila, calculado sobre la familia
-  acumulada.
+- **p ajustado:** el menor p de Holm de la fila, calculado sobre las 438
+  pruebas acumuladas de las 6 iteraciones.
 - **Pruebas:** cada fila resume 14 pruebas Diebold–Mariano (7 activos × 2
   horizontes), salvo donde se indica otra cosa.
 
@@ -62,7 +64,7 @@ Este es el resultado que motivó las iteraciones. Viene de `reports/RESULTS.md`,
 | Hipótesis | Modelo | Métrica | Cambio frente al modelo de solo precios | p ajustado | Veredicto |
 |---|---|---|---|---|---|
 | Las noticias y las sanciones cambian el riesgo más que la dirección | V2/V3/V4 = HAR + GDELT / + sanciones / + ambos, frente a V1 (HAR sobre varianza; pre-registrado) | QLIKE, prueba DM agrupada por sector (12 pruebas principales) | Mediana −0,12 (peor); rango −0,67 a +0,001 | 1,0 | No es bueno |
-| Igual; robustez añadida después de ver la primera corrida | Mismos modelos, HAR sobre log-varianza | QLIKE agrupada por sector | Mediana −0,02 (peor); el único p < 0,001 indica que las sanciones **empeoran** la volatilidad de materias primas a h = 1 | 0,28 | No es bueno |
+| Igual; robustez añadida después de ver la primera corrida | Mismos modelos, HAR sobre log-varianza | QLIKE agrupada por sector | Mediana −0,02 (peor); el único p < 0,001 indica que las sanciones **empeoran** la volatilidad de materias primas a h = 1 | 0,32 | No es bueno |
 
 En total son 216 pruebas: principales, secundarias por activo, MSE y la
 robustez en logaritmos. 15 tienen p < 0,05 sin corregir, de las cuales solo 5
@@ -106,20 +108,39 @@ exploratoria, porque una prueba diseñada a partir de él estaría sesgada.
 | (b) Las noticias y las sanciones aportan una vez controlado el GPR | B1 + GPR + variables de M3, frente a B1 + GPR | MSE del retorno | Mediana +0,02 %; una prueba a favor (RTX a h = 5, −2,1 %, p = 0,014) y una en contra (WHEAT a h = 1) | 1,0 | No es bueno |
 | (b) Igual | V1 + GPR + variables de M3, frente a V1 + GPR | QLIKE de la volatilidad | Mediana −0,012 (peor); una prueba a favor (WHEAT a h = 5, p = 0,047) | 1,0 | No es bueno |
 
+## Iteración 6: tendencia de precios de mediano plazo (pedida después del ciclo; DL-021)
+
+Los modelos de solo precios ven únicamente los últimos 5 retornos diarios y la
+media del periodo de entrenamiento, mientras que los activos tuvieron
+tendencias fuertes (RHM +705 %, RTX +110 %, WHEAT −35 %). Esta iteración
+comprueba si esos modelos base eran demasiado débiles.
+
+| Hipótesis | Modelo | Métrica | Cambio | p ajustado | Veredicto |
+|---|---|---|---|---|---|
+| (a) La tendencia de mediano plazo predice | B1 + tendencia: log del precio frente a hace 20, 60 y 120 sesiones y frente a su media móvil de 50 sesiones | MSE del retorno | Mediana +0,01 % (peor); rango −2,2 % a +4,5 %. La única prueba con p < 0,05 (LMT a h = 1) es en contra | 1,0 | No es bueno |
+| (a) Igual | V1 + tendencia | QLIKE de la volatilidad | Mediana −0,011 (peor). Las 3 pruebas con p < 0,05 (WHEAT a h = 5, p = 0,0005; BRENT a h = 1 y h = 5) son en contra | 0,23 | No es bueno |
+| (b) Las noticias y las sanciones aportan con la tendencia ya incluida | B1 + tendencia + variables de M3, frente a B1 + tendencia | MSE del retorno | Mediana +0,14 % (peor); rango −2,9 % a +1,0 % | 1,0 | No es bueno |
+| (b) Igual | V1 + tendencia + variables de M3, frente a V1 + tendencia | QLIKE de la volatilidad | Mediana −0,019 (peor); una prueba a favor (WHEAT a h = 5, p = 0,017) y una en contra (BRENT a h = 1) | 1,0 | No es bueno |
+
+Los modelos base no eran demasiado débiles: añadir la tendencia no los
+mejora, y en volatilidad los empeora. Con la tendencia como control, las
+noticias y las sanciones siguen sin aportar.
+
 ## Resumen
 
 | Iteración | Idea | Pruebas | p < 0,05 sin corregir (a favor / en contra) | p ajustado mínimo (Holm acumulado) | Veredicto |
 |---|---|---|---|---|---|
-| 1 | Volatilidad (HAR) | 216 | 5 / 10 | 0,28 | No es bueno |
+| 1 | Volatilidad (HAR) | 216 | 5 / 10 | 0,32 | No es bueno |
 | 2 | *Event study* dirigido | 54 | 0 / 0 | 1,0 | No es bueno |
 | 3 | Sanciones severas emparejadas | 28 | 4 / 0 | 1,0 | No es bueno |
 | 4 | Sorpresa del tono por tema | 28 | 0 / 2 | 1,0 | No es bueno |
 | 5 | Índice GPR | 56 | 2 / 4 | 1,0 | No es bueno |
-| **Total** | | **382** | **11 / 16** | **0,28** | |
+| 6 | Tendencia de mediano plazo | 56 | 1 / 5 | 0,23 | No es bueno |
+| **Total** | | **438** | **12 / 21** | **0,23** | |
 
-Con 382 pruebas, si no hubiera ningún efecto, se esperarían unas 19 con
-p < 0,05 por azar. Se observaron 27, y más de la mitad en contra del modelo
-con noticias o sanciones.
+Con 438 pruebas, si no hubiera ningún efecto, se esperarían unas 22 con
+p < 0,05 por azar. Se observaron 33, y casi dos tercios en contra del
+candidato: añadir variables suele costar más de lo que aporta.
 
 No se corrió la prueba de fuga con permutación porque ninguna celda pasó el
 umbral de Holm. Los tests offline comprueban que el método detecta una señal
@@ -132,7 +153,8 @@ Ninguna de las cuatro ideas consigue que las noticias GDELT o las sanciones
 mejoren de forma robusta el pronóstico de retornos ni de volatilidad de estos
 siete activos frente a su propio modelo de solo precios. Tampoco hay una
 reacción de precio robusta a las sanciones severas o vinculadas al sector, ni
-siquiera controlando por el riesgo geopolítico general.
+controlando por el riesgo geopolítico general ni por la tendencia de mediano
+plazo de los precios.
 
 El nulo es consistente entre objetivos (retorno y volatilidad), entre
 especificaciones y entre formas de medir las sanciones y las noticias. Es un
@@ -153,6 +175,7 @@ python scripts/download_gpr.py               # índice GPR a data/bronze/gpr/ (r
 python scripts/run_iterations.py --iteration 3
 python scripts/run_iterations.py --iteration 4
 python scripts/run_iterations.py --iteration 5
+python scripts/run_iterations.py --iteration 6
 ```
 
 Cada iteración tarda unos 2–4 minutos. Las pruebas de cada iteración están en
