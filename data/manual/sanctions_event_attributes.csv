@@ -1,2 +1,176 @@
-url,legal_basis,eu_package_no,measure_types,action,severity,anticipated,effective_date,linked_assets,notes
-https://ofac.treasury.gov/recent-actions/20251022,,,,,3,,,,"Rosneft and Lukoil blocking: only 47 entities, but the two largest Russian oil exporters, so scored major by hand."
+url,legal_basis,eu_package_no,measure_types,action,severity,anticipated,effective_date,linked_assets,notes,sector_tags
+https://ofac.treasury.gov/recent-actions/20251022,,,,,3,,,,"Rosneft and Lukoil blocking: only 47 entities, but the two largest Russian oil exporters, so scored major by hand.",
+https://ofac.treasury.gov/recent-actions/20220120,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. Energy only as the sector Russian cyber operations attacked in Ukraine.",cyber;media
+https://www.consilium.europa.eu/en/press/press-releases/2022/02/23/russian-recognition-of-the-non-government-controlled-areas-of-the-donetsk-and-luhansk-oblasts-of-ukraine-as-independent-entities-eu-adopts-package-of-sanctions,,,,,,,,,sector tags reviewed (DL-022):,territorial_integrity;finance;trade
+https://ofac.treasury.gov/recent-actions/20220225_33,,,,,,,,,sector tags reviewed (DL-022):,none
+https://www.consilium.europa.eu/en/press/press-releases/2022/02/28/eu-adopts-new-set-of-measures-to-respond-to-russia-s-military-aggression-against-ukraine,,,,,,,,,sector tags reviewed (DL-022):,finance;transport
+https://ofac.treasury.gov/recent-actions/20220228,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://www.consilium.europa.eu/en/press/press-releases/2022/03/02/russia-s-military-aggression-against-ukraine-eu-bans-certain-russian-banks-from-swift-system-and-introduces-further-restrictions,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20220302,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20220308,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: keep link. US ban on imports of Russian oil, LNG and coal (EO 14066).",energy;finance;territorial_integrity
+https://www.consilium.europa.eu/en/press/press-releases/2022/03/09/eu-imposes-restrictive-measures-on-160-individuals-as-a-consequence-of-russia-s-military-aggression-against-ukraine,,,,,,,,,sector tags reviewed (DL-022):,territorial_integrity
+https://www.consilium.europa.eu/en/press/press-releases/2022/03/09/russia-s-military-aggression-against-ukraine-eu-agrees-new-sectoral-measures-targeting-belarus-and-russia,,,,,,,,,sector tags reviewed (DL-022):,finance;transport
+https://ofac.treasury.gov/recent-actions/20220311,,,,,,,,,sector tags reviewed (DL-022):,finance;metals;technology;transport;territorial_integrity
+https://ofac.treasury.gov/recent-actions/20220315,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://ofac.treasury.gov/recent-actions/20220318_33,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20220324_33,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20220331,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: keep link. Serniya/Sertal procurement network for Russia's defense sector.",finance;defence;technology;transport;cyber
+https://ofac.treasury.gov/recent-actions/20220405,,,,,,,,,sector tags reviewed (DL-022):,finance;technology;cyber
+https://ofac.treasury.gov/recent-actions/20220406_33,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20220412,,,,,,,,,"sector tags reviewed (DL-022): Claude, from the action page: GL 26: wind-down with Sberbank Kazakhstan / Sberbank Europe.",finance
+https://ofac.treasury.gov/recent-actions/20220420,,,,,,,,,sector tags reviewed (DL-022):,finance;metals;technology;human_rights;media;territorial_integrity
+https://www.consilium.europa.eu/en/press/press-releases/2022/04/21/ukraine-eu-sanctions-two-additional-businesspeople-in-relation-to-the-illegal-annexation-of-crimea,,,,,,,,,sector tags reviewed (DL-022):,territorial_integrity
+https://ofac.treasury.gov/recent-actions/20220425_33,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20220502,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: keep link. GL 30 authorises transactions with Gazprom Germania (energy, easing).",energy
+https://ofac.treasury.gov/recent-actions/20220505,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20220525_33,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20220602,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. Helicopter kept on a sanctioned yacht, not defence.",finance;technology;transport
+https://www.consilium.europa.eu/en/press/press-releases/2022/06/03/belarus-eu-adopts-new-round-of-restrictive-measures-over-internal-repression,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://ofac.treasury.gov/recent-actions/20220614,,,,,,,,,"sector tags reviewed (DL-022): Claude, from the action page: GL 8C ""Authorizing Transactions Related to Energy"" (energy carve-out, easing).",energy
+https://www.consilium.europa.eu/en/press/press-releases/2022/07/21/russia-s-aggression-against-ukraine-eu-adopts-maintenance-and-alignment-package,,,,,,,,,"sector tags reviewed (DL-022): Claude, from title and curator notes: Package adds the Russian gold import ban.",trade;finance;metals
+https://ofac.treasury.gov/recent-actions/20220729,,,,,,,,,sector tags reviewed (DL-022):,media
+https://ofac.treasury.gov/recent-actions/20220803,,,,,,,,,sector tags reviewed (DL-022):,none
+https://www.consilium.europa.eu/en/press/press-releases/2022/08/04/russia-s-aggression-against-ukraine-the-eu-imposes-restrictive-measures-on-viktor-and-oleksandr-yanukovych,,,,,,,,,sector tags reviewed (DL-022):,territorial_integrity
+https://ofac.treasury.gov/recent-actions/20220819,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20220908,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: keep link. Carrier of Iranian UAVs to Russia.",defence;technology;transport
+https://ofac.treasury.gov/recent-actions/20220915_44,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20220915_33,,,,,,,,,sector tags reviewed (DL-022):,finance;technology;human_rights;territorial_integrity
+https://ofac.treasury.gov/recent-actions/20220930,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: keep link. International suppliers supporting Russia's defense sector; energy mention is passing.",finance;defence;technology;transport;territorial_integrity
+https://ofac.treasury.gov/recent-actions/20221017,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20221026,,,,,,,,,sector tags reviewed (DL-022):,technology;human_rights;cyber
+https://ofac.treasury.gov/recent-actions/20221110_33,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20221110_44,,,,,,,,,"sector tags reviewed (DL-022): Claude, from the action page: GL 8D ""Authorizing Transactions Related to Energy"" (energy carve-out, easing).",energy
+https://ofac.treasury.gov/recent-actions/20221114,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: keep link. Network procuring technology for the Russian military-industrial complex.",finance;defence;technology;transport
+https://ofac.treasury.gov/recent-actions/20221118_33,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20221121,,,,,,,,,sector tags reviewed (DL-022):,none
+https://www.consilium.europa.eu/en/press/press-releases/2022/11/28/sanctions-council-adds-the-violation-of-restrictive-measures-to-the-list-of-eu-crimes,,,,,,,,,sector tags reviewed (DL-022):,legal
+https://ofac.treasury.gov/recent-actions/20221205,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: keep link. Determination implementing the oil price cap.",energy
+https://ofac.treasury.gov/recent-actions/20221221,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. Weapons used against Iranian protesters (human rights).",human_rights
+https://ofac.treasury.gov/recent-actions/20221222,,,,,,,,,"sector tags reviewed (DL-022): Claude, from the action page: Designation of Concern Morinformsystem-Agat, Russian naval weapons-systems group (State press release blocked, 403).",defence
+https://ofac.treasury.gov/recent-actions/20230117,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: keep link. GL 6C: agricultural commodities (easing).",grain;technology
+https://ofac.treasury.gov/recent-actions/20230208,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20230303,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://ofac.treasury.gov/recent-actions/20230308,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. Weapons used in Iranian prisons (human rights).",finance;technology;human_rights;cyber
+https://ofac.treasury.gov/recent-actions/20230414,,,,,,,,,sector tags reviewed (DL-022):,finance;technology
+https://ofac.treasury.gov/recent-actions/20230505,,,,,,,,,"sector tags reviewed (DL-022): Claude, from the action page: GL 8G ""Authorizing Transactions Related to Energy"" (energy carve-out, easing).",energy
+https://ofac.treasury.gov/recent-actions/20230512,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. Removal of Skoda JS from the SSI list; no energy measure.",none
+https://ofac.treasury.gov/recent-actions/20230531,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20230605,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20230615,,,,,,,,,"sector tags reviewed (DL-022): Claude: undecided. DPRK ballistic-missile procurement: defence sector, but not Russia. Your call.",finance;defence;technology
+https://ofac.treasury.gov/recent-actions/20230623,,,,,,,,,sector tags reviewed (DL-022):,media
+https://ofac.treasury.gov/recent-actions/20230627_33,,,,,,,,,sector tags reviewed (DL-022): Claude: undecided. Wagner gold mining and arms deals in Mali: metals clear; defence is Russian (Wagner) but in Africa. Your call.,defence;metals;finance;human_rights
+https://ofac.treasury.gov/recent-actions/20230711,,,,,,,,,sector tags reviewed (DL-022):,none
+https://www.consilium.europa.eu/en/press/press-releases/2023/07/28/information-manipulation-in-russia-s-war-of-aggression-against-ukraine-eu-lists-seven-individuals-and-five-entities,,,,,,,,,sector tags reviewed (DL-022):,media;cyber
+https://ofac.treasury.gov/recent-actions/20230809,,,,,,,,,"sector tags reviewed (DL-022): Claude, from the action page: Belarus GL 8 (Byelorussian Steel Works) and GL 9 (Belavia civil aviation).",finance;metals;transport
+https://ofac.treasury.gov/recent-actions/20230810,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20230811,,,,,,,,,sector tags reviewed (DL-022):,technology
+https://ofac.treasury.gov/recent-actions/20230925,,,,,,,,,sector tags reviewed (DL-022):,transport
+https://ofac.treasury.gov/recent-actions/20231025,,,,,,,,,"sector tags reviewed (DL-022): Claude, from the action page: GL 8H ""Authorizing Transactions Related to Energy"" (energy carve-out, easing).",energy
+https://ofac.treasury.gov/recent-actions/20231103,,,,,,,,,sector tags reviewed (DL-022):,finance;cyber
+https://ofac.treasury.gov/recent-actions/20231108,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20231117,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20231204,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20231205,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: keep link. Amkodor (Belarus): attack drones and artillery systems.",defence;technology;transport;human_rights
+https://ofac.treasury.gov/recent-actions/20231222,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: keep link. EO 14114: secondary sanctions on banks dealing with Russia's military-industrial base.",defence;metals;finance
+https://www.consilium.europa.eu/en/press/press-releases/2024/01/03/russian-war-of-aggression-against-ukraine-council-adds-1-person-and-1-entity-to-eu-sanctions-list,,,,,,,,,"sector tags reviewed (DL-022): Claude, from title and curator notes: Alrosa (diamonds) and its CEO.",trade;metals
+https://www.consilium.europa.eu/en/press/press-releases/2024/01/29/global-human-rights-sanctions-regime-council-adds-four-persons-and-one-entity-to-eu-sanctions-list,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://ofac.treasury.gov/recent-actions/20240131,,,,,,,,,sector tags reviewed (DL-022):,finance;technology
+https://ofac.treasury.gov/recent-actions/20240207,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://www.consilium.europa.eu/en/press/press-releases/2024/02/12/immobilised-russian-assets-council-decides-to-set-aside-extraordinary-revenues,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20240220_33,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20240313,,,,,,,,,sector tags reviewed (DL-022):,none
+https://www.consilium.europa.eu/en/press/press-releases/2024/03/22/death-of-alexei-navalny-eu-sanctions-33-individuals-and-two-entities-under-its-global-human-rights-sanctions-regime,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://ofac.treasury.gov/recent-actions/20240325,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. Chinese APT31 cyber actors; sectors were their victims.",finance;technology;cyber
+https://ofac.treasury.gov/recent-actions/20240402,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20240412_33,,,,,,,,,sector tags reviewed (DL-022):,metals
+https://ofac.treasury.gov/recent-actions/20240415,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: keep link. Facilitators of a designated Belarusian defense-sector enterprise.",finance;defence;technology;transport
+https://ofac.treasury.gov/recent-actions/20240419,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20240429,,,,,,,,,"sector tags reviewed (DL-022): Claude, from the action page: GL 8I ""Authorizing Transactions Related to Energy"" (energy carve-out, easing).",energy
+https://ofac.treasury.gov/recent-actions/20240503,,,,,,,,,sector tags reviewed (DL-022):,transport
+https://ofac.treasury.gov/recent-actions/20240506,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20240514,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. Energy only in the legal history of Deripaska's 2018 designation.",finance
+https://www.consilium.europa.eu/en/press/press-releases/2024/05/17/russia-s-war-of-aggression-against-ukraine-council-bans-broadcasting-activities-in-the-european-union-of-four-more-russia-associated-media-outlets,,,,,,,,,sector tags reviewed (DL-022):,media
+https://www.consilium.europa.eu/en/press/press-releases/2024/05/27/information-manipulation-in-russia-s-war-of-aggression-against-ukraine-eu-lists-two-individuals-and-one-entity,,,,,,,,,sector tags reviewed (DL-022):,media
+https://www.consilium.europa.eu/en/press/press-releases/2024/05/27/russia-eu-sets-up-new-country-specifc-framework-for-restrictive-measures-against-those-responsible-for-human-rights-violations-and-lists-20-persons,,,,,,,,,sector tags reviewed (DL-022):,human_rights;legal
+https://ofac.treasury.gov/recent-actions/20240607,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20240621,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. Generic warning on the military-industrial base in a cyber/technology action.",finance;technology;cyber
+https://www.consilium.europa.eu/en/press/press-releases/2024/06/29/belarus-involvement-in-russia-s-war-of-aggression-against-ukraine-new-eu-restrictive-measures-target-trade-services-transport-and-anti-circumvention,,,,,,,,,sector tags reviewed (DL-022):,trade;transport
+https://ofac.treasury.gov/recent-actions/20240710,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20240802,,,,,,,,,"sector tags reviewed (DL-022): Claude, from the action page: GL 99A/100A: debt, equity and currency transactions involving MOEX, NCC, NSD.",finance
+https://www.consilium.europa.eu/en/press/press-releases/2024/08/05/belarus-eu-lists-further-28-individuals-for-participation-in-internal-repression,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://ofac.treasury.gov/recent-actions/20240812,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20240828,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20240904,,,,,,,,,sector tags reviewed (DL-022):,finance;cyber;media
+https://ofac.treasury.gov/recent-actions/20240913,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20240919,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20240924,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20240926,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. Generic warning on the military-industrial base in a cyber/crypto action.",finance;cyber
+https://ofac.treasury.gov/recent-actions/20240930,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20241001,,,,,,,,,sector tags reviewed (DL-022):,finance;technology;cyber
+https://www.consilium.europa.eu/en/press/press-releases/2024/10/08/russia-eu-sets-up-new-framework-for-restrictive-measures-against-those-responsible-for-destabilising-activities-against-the-eu-and-its-member-states,,,,,,,,,sector tags reviewed (DL-022):,hybrid;legal
+https://ofac.treasury.gov/recent-actions/20241023,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20241204,,,,,,,,,sector tags reviewed (DL-022):,finance;technology
+https://www.consilium.europa.eu/en/press/press-releases/2024/12/16/belarus-eu-lists-26-individuals-and-2-entities-in-view-of-the-situation-in-the-country,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://www.consilium.europa.eu/en/press/press-releases/2024/12/16/russian-hybrid-threats-eu-agrees-first-listings-in-response-to-destabilising-activities-against-the-eu-its-member-states-and-partners,,,,,,,,,sector tags reviewed (DL-022):,hybrid;cyber;media
+https://ofac.treasury.gov/recent-actions/20241216,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: keep link. Russian companies shipping oil and gas to the DPRK; DPRK missile part is a separate State action.",finance;energy;media
+https://ofac.treasury.gov/recent-actions/20241227,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20250107,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. Sudan RSF arms supply, not Russia.",finance;metals;human_rights
+https://www.consilium.europa.eu/en/press/press-releases/2025/03/27/belarus-eu-lists-further-25-individuals-and-7-entities-in-the-context-of-the-so-called-presidential-election-and-for-supporting-the-repressive-regime-of-lukashenka,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://www.consilium.europa.eu/en/press/press-releases/2025/05/20/human-rights-violations-in-russia-eu-lists-further-28-individuals,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://www.consilium.europa.eu/en/press/press-releases/2025/05/20/russian-hybrid-threats-eu-lists-further-21-individuals-and-6-entities-and-introduces-sectoral-measures-in-response-to-destabilising-activities-against-the-eu-its-member-states-and-international-partners,,,,,,,,,sector tags reviewed (DL-022):,hybrid;media;cyber
+https://ofac.treasury.gov/recent-actions/20250528,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20250618_33,,,,,,,,,"sector tags reviewed (DL-022): Claude, from the action page: GL 55D: services related to Sakhalin-2 (oil and LNG project).",energy
+https://ofac.treasury.gov/recent-actions/20250701,,,,,,,,,sector tags reviewed (DL-022):,finance;technology;cyber
+https://ofac.treasury.gov/recent-actions/20250708,,,,,,,,,sector tags reviewed (DL-022):,none
+https://www.consilium.europa.eu/en/press/press-releases/2025/07/15/human-rights-violations-in-russia-eu-lists-further-five-individuals,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://www.consilium.europa.eu/en/press/press-releases/2025/07/15/russian-hybrid-threats-eu-lists-nine-individuals-and-six-entities-responsible-for-destabilising-actions-in-the-eu-and-ukraine,,,,,,,,,sector tags reviewed (DL-022):,hybrid;cyber;media
+https://ofac.treasury.gov/recent-actions/20250813_33,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20250814,,,,,,,,,sector tags reviewed (DL-022):,finance;technology;cyber
+https://ofac.treasury.gov/recent-actions/20250827,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. DPRK IT workers funding weapons programmes, not Russia.",finance;technology
+https://ofac.treasury.gov/recent-actions/20250929,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20251104,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. DPRK money laundering.",finance;technology;cyber
+https://ofac.treasury.gov/recent-actions/20251119,,,,,,,,,sector tags reviewed (DL-022):,technology;cyber
+https://www.consilium.europa.eu/en/press/press-releases/2025/11/20/human-rights-violations-in-russia-eu-sanctions-an-additional-ten-individuals,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://ofac.treasury.gov/recent-actions/20251121,,,,,,,,,"sector tags reviewed (DL-022): Claude: undecided. GL 132, Paks II civil nuclear power plant: energy sector, but nuclear, not oil. Your call.",none
+https://ofac.treasury.gov/recent-actions/20251124,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20251209,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. Colombian mercenaries for Sudan's RSF.",none
+https://www.consilium.europa.eu/en/press/press-releases/2025/12/15/russian-hybrid-threats-council-sanctions-twelve-individuals-and-two-entities-over-information-manipulation-and-cyber-attacks,,,,,,,,,sector tags reviewed (DL-022):,hybrid;media;cyber
+https://www.consilium.europa.eu/en/press/press-releases/2025/12/15/belarus-council-broadens-scope-of-sanctions-regime-to-cover-hybrid-activities-against-eu-member-states,,,,,,,,,sector tags reviewed (DL-022):,hybrid;legal
+https://ofac.treasury.gov/recent-actions/20251215,,,,,,,,,"sector tags reviewed (DL-022): Claude, from the action page: Belarus GL 13: Belarusian Potash Company and Belaruskali (potash fertiliser).",grain
+https://www.consilium.europa.eu/en/press/press-releases/2025/12/22/human-rights-violations-in-russia-eu-imposes-sanctions-on-two-additional-individuals,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://ofac.treasury.gov/recent-actions/20260106,,,,,,,,,sector tags reviewed (DL-022):,none
+https://www.consilium.europa.eu/en/press/press-releases/2026/01/29/russian-hybrid-threats-council-sanctions-six-individuals-over-information-manipulation-activities,,,,,,,,,sector tags reviewed (DL-022):,hybrid;media
+https://ofac.treasury.gov/recent-actions/20260219,,,,,,,,,sector tags reviewed (DL-022):,finance;human_rights
+https://www.consilium.europa.eu/en/press/press-releases/2026/02/23/human-rights-violations-in-russia-eu-lists-additional-eight-individuals,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://ofac.treasury.gov/recent-actions/20260224,,,,,,,,,sector tags reviewed (DL-022):,finance;technology;cyber
+https://ofac.treasury.gov/recent-actions/20260306,,,,,,,,,sector tags reviewed (DL-022):,none
+https://www.consilium.europa.eu/en/press/press-releases/2026/03/16/russia-s-war-of-aggression-against-ukraine-council-sanctions-nine-individuals-responsible-for-bucha-massacre,,,,,,,,,sector tags reviewed (DL-022):,territorial_integrity;human_rights
+https://www.consilium.europa.eu/en/press/press-releases/2026/03/16/russian-hybrid-threats-four-individuals-added-to-eu-sanctions-list-for-information-manipulation-activities,,,,,,,,,sector tags reviewed (DL-022):,hybrid;media
+https://ofac.treasury.gov/recent-actions/20260318_33,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20260320,,,,,,,,,"sector tags reviewed (DL-022): Claude, after reading the evidence: no asset link. Hezbollah arms dealer network.",finance;technology;transport
+https://ofac.treasury.gov/recent-actions/20260326,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20260327,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20260331,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20260403,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://www.consilium.europa.eu/en/press/press-releases/2026/04/21/russian-hybrid-threats-eu-lists-two-entities-over-information-manipulation-activities,,,,,,,,,sector tags reviewed (DL-022):,hybrid;media
+https://www.consilium.europa.eu/en/press/press-releases/2026/05/11/ukrainian-children-unlawfully-deported-and-forcibly-transferred-to-russia-eu-sanctions-16-individuals-and-seven-entities,,,,,,,,,sector tags reviewed (DL-022):,human_rights;territorial_integrity
+https://ofac.treasury.gov/recent-actions/20260528,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20260623,,,,,,,,,sector tags reviewed (DL-022):,finance;metals;technology;transport;cyber
+https://ofac.treasury.gov/recent-actions/20260624,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20260629,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20260708,,,,,,,,,sector tags reviewed (DL-022):,none
+https://www.consilium.europa.eu/en/press/press-releases/2026/07/13/human-rights-violations-against-ukrainian-prisoners-of-war-council-lists-15-individuals-and-one-entity,,,,,,,,,sector tags reviewed (DL-022):,human_rights;territorial_integrity
+https://www.consilium.europa.eu/en/press/press-releases/2026/07/13/human-rights-violations-in-russia-council-lists-four-individuals-and-five-entities-over-abusive-surveillance,,,,,,,,,sector tags reviewed (DL-022):,human_rights;cyber
+https://www.consilium.europa.eu/en/press/press-releases/2026/07/13/russian-cyber-attacks-and-destabilising-activities-council-sanctions-nine-individuals-and-four-entities,,,,,,,,,sector tags reviewed (DL-022):,hybrid;cyber
+https://ofac.treasury.gov/recent-actions/20260720,,,,,,,,,sector tags reviewed (DL-022):,none
+https://ofac.treasury.gov/recent-actions/20260826,,,,,,,,,sector tags reviewed (DL-022):,finance;technology
+https://ofac.treasury.gov/recent-actions/20260903,,,,,,,,,sector tags reviewed (DL-022):,finance
+https://ofac.treasury.gov/recent-actions/20260914,,,,,,,,,sector tags reviewed (DL-022):,finance;technology
+https://ofac.treasury.gov/recent-actions/20260916,,,,,,,,,sector tags reviewed (DL-022):,none
+https://www.consilium.europa.eu/en/press/press-releases/2026/09/24/russian-hybrid-threats-eu-lists-xenia-fedorova-over-information-manipulation-activities,,,,,,,,,sector tags reviewed (DL-022):,hybrid;media
+https://www.consilium.europa.eu/en/press/press-releases/2026/09/28/eu-sanctions-10-individuals-and-17-entities-over-unlawful-deportation-of-ukrainian-children-to-russia,,,,,,,,,sector tags reviewed (DL-022):,human_rights;territorial_integrity
+https://www.consilium.europa.eu/en/press/press-releases/2026/09/28/human-rights-violations-in-russia-council-lists-ten-individuals-over-the-barring-of-yabloko-from-the-state-duma-elections,,,,,,,,,sector tags reviewed (DL-022):,human_rights
+https://ofac.treasury.gov/recent-actions/20260930,,,,,,,,,sector tags reviewed (DL-022):,metals;finance;technology
+https://ofac.treasury.gov/recent-actions/20261009_33,,,,,,,,,"sector tags reviewed (DL-022): Claude, from the action page: GL 135: sale, delivery and import of diesel fuel of Russian origin.",energy
+https://www.consilium.europa.eu/en/press/press-releases/2026/10/12/ukraine-s-territorial-integrity-council-lists-77-individuals-over-the-illegal-russian-state-duma-elections-in-the-temporarily-occupied-territories-of-ukraine,,,,,,,,,sector tags reviewed (DL-022):,territorial_integrity
+https://www.consilium.europa.eu/en/press/press-releases/2026/10/15/closing-loopholes-council-lists-individuals-and-entities-for-circumventing-eu-sanctions,,,,,,,,,sector tags reviewed (DL-022):,trade;finance
