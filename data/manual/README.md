@@ -17,8 +17,8 @@ news fallback when `data/bronze/news/gdelt/` contains no raw CSV export.
 
 The pipeline reapplies the configured source whitelist, minimum word count,
 URL de-duplication, and New York market-close rule before writing silver and
-gold news tables. See `sanctions_forecasting/src/news.py` and
-`sanctions_forecasting/PIPELINE.md`.
+gold news tables. See `sanctions_forecasting/news.py` and
+`docs/PIPELINE.md`.
 
 ## `eu_events_manual.csv`
 
@@ -27,10 +27,17 @@ review note for each material event. The pipeline emits
 `data/gold/quality/sanctions_event_coverage.csv` to expose date, source, and
 metadata gaps; it cannot infer missing historical events.
 
-Use `python sanctions_forecasting/update_eu_calendar.py` to generate
-`eu_events_candidates.csv` from the official Council sanctions listing. The
-candidate file is review-only (`include=0`, `review_status=needs_review`).
-Only explicitly approved, source-backed rows are merged into this calendar.
+Use `python scripts/update_eu_calendar.py` to generate
+`data/staging/eu_events_candidates.csv` from the official Council sanctions
+listing. The candidate file is review-only (`include=0`,
+`review_status=needs_review`) and is not overwritten without `--append` or
+`--force`. Copy reviewed candidates to `eu_events_candidates_reviewed.csv` in
+this folder; only rows marked `approved`, with a date and source URL, are
+merged into this calendar.
+
+Current state: 95 approved Council releases from 23 February 2022 to
+15 October 2026 (94 included); the 10 original curated rows were folded into
+their matching releases. Superseded candidate files are in `_archive/data/manual/`.
 If the Council blocks automated access with HTTP 403, save its Russia or Belarus
 sanctions timeline in a browser and pass that file through `--input-html` with
 the matching `--program` option. To collect both timelines in the same
@@ -52,3 +59,10 @@ records, not new designations; those actions are not tagged as designations.
 Hand-entered overrides for derived event attributes (`severity`,
 `anticipated`, `effective_date`, `measure_types`, ...), keyed by source URL.
 Blank cells keep the derived value. Add a `notes` reason for every override.
+
+`sector_tags` holds reviewed sector tags (decision log DL-022); they replace
+the derived tags before assets are linked, so they change both the sanctions
+features and the event study. `none` records a reviewed "no sector". Rows are
+added by `python scripts/review_sector_tags.py --apply-approved`, which copies
+only the rows a reviewer marked `approved` in
+`data/staging/sector_tag_review.csv`.

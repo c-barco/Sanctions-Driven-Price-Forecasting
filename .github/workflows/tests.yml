@@ -12,7 +12,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-      - name: Install dependencies
+      - name: Install package and pinned dependencies
         run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+      - name: Byte-compile package, CLIs and tests
+        run: python -m compileall -q sanctions_forecasting scripts tests
+      - name: Check every module and CLI imports
+        run: |
+          python -c "import importlib; [importlib.import_module(m) for m in ('sanctions_forecasting.config','sanctions_forecasting.utils','sanctions_forecasting.prices','sanctions_forecasting.news','sanctions_forecasting.sanctions_ofac','sanctions_forecasting.sanctions_eu','sanctions_forecasting.events','sanctions_forecasting.event_study','sanctions_forecasting.features_models','sanctions_forecasting.evaluate','sanctions_forecasting.cli.run_pipeline','sanctions_forecasting.cli.run_evaluation','sanctions_forecasting.cli.download_prices','sanctions_forecasting.cli.update_eu_calendar')]"
+          for s in scripts/*.py; do python "$s" --help > /dev/null; done
       - name: Run offline tests
-        run: python -m pytest sanctions_forecasting/tests -q
+        run: python -m pytest -q

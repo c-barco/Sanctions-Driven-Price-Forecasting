@@ -2,32 +2,54 @@
 
 This module reserves a final hold-out period, builds expanding-window folds
 with an embargo, and applies exactly the same date folds to every ablation.
-Non-price predictors are shifted one asset trading day here, so every feature
-used in a forecast is known before the forecast origin.
+Every predictor is "known at the forecast origin", the close of row ``t``,
+and every target starts at that close (``fwd1`` is the t -> t+1 return):
+
+* price features ``ret_lag0..ret_lag{L-1}`` are the returns ending at closes
+  t, t-1, ...; ``ret_lag0`` is the return realised at the origin close;
+* GDELT news columns are used as they appear on row ``t``: the gold panel
+  only assigns an article to session ``t`` when it was published before that
+  session's close (US 16:00 New York; RHM 17:30 Berlin);
+* sanctions columns are shifted one asset session, because OFAC/EU releases
+  carry a date but no time of day and may have been published after the
+  close of their dated session (``config.AFTER_CLOSE`` is not observable).
+
+Columns that enter a model are prefixed ``known_`` (or are ``ret_lagN``), and
+:func:`assert_known_features` rejects anything else.
+
+Three model families answer the research question side by side, each with a
+price-only member and a news + sanctions member: Ridge/logistic (B1 vs M1, M2,
+M3), histogram gradient boosting (G1 vs G3) and ARIMA vs ARIMAX (A1 vs A3).
+B0 is the shared naive benchmark.  All of them use the same folds, embargo,
+eligible rows and metrics.
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 import logging
 from pathlib import Path
 import re
 from typing import Callable, Iterable
+import warnings
 
 import numpy as np
 import pandas as pd
 from scipy import stats
+from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.linear_model import LogisticRegression, Ridge, RidgeCV
 from sklearn.metrics import balanced_accuracy_score, matthews_corrcoef, roc_auc_score
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from threadpoolctl import threadpool_limits
 
-import config
+from sanctions_forecasting import config
 
 
 log = logging.getLogger(__name__)
 
-MODEL_ORDER = ("B0", "B1", "M1", "M2", "M3", "M4")
+MODEL_ORDER = ("B0", "B1", "M1", "M2", "M3", "M4", "G1", "G3", "A1", "A3")
 MODEL_LABELS = {
     "B0": "naive",
     "B1": "price_only",
@@ -35,28 +57,60 @@ MODEL_LABELS = {
     "M2": "price_plus_sanctions",
     "M3": "price_plus_gdelt_and_sanctions",
     "M4": "price_plus_sanctions_and_intensity",
+    "G1": "gbm_price_only",
+    "G3": "gbm_price_plus_gdelt_and_sanctions",
+    "A1": "arima",
+    "A3": "arimax_gdelt_and_sanctions",
 }
+# Each family has a price-only member and a news + sanctions member, so the
+# research question is always answered within one model family.
+MODEL_FAMILY = {
+    "B0": "naive", "B1": "ridge", "M1": "ridge", "M2": "ridge", "M3": "ridge",
+    "M4": "ridge", "G1": "gbm", "G3": "gbm", "A1": "arima", "A3": "arima",
+}
+# Paired significance tests compare each candidate with the price-only model
+# of its own family.  Clark--West needs nested linear models, so it is not
+# run for the gradient-boosting pair.
+SIGNIFICANCE_BASELINE = {"B0": "B1", "M1": "B1", "M2": "B1", "M3": "B1", "M4": "B1", "G3": "G1", "A3": "A1"}
+CLARK_WEST_MODELS = {"M1", "M2", "M3", "M4", "A3"}
 PRICE_LAG = re.compile(r"ret_lag\d+$")
 NEWS_COVERAGE_COLUMNS = {"news_coverage_observed", "news_coverage_masked", "news_coverage_run_days"}
-GDELT_RAW_FEATURES = ("lag_news_sector_tone", "lag_news_sector_count", "lag_news_sector_share")
+GDELT_RAW_FEATURES = ("known_news_sector_tone", "known_news_sector_count", "known_news_sector_share")
 GDELT_DYNAMIC_FEATURES = (
-    "lag_news_sector_tone_surprise_5", "lag_news_sector_tone_surprise_10",
-    "lag_news_sector_intensity_5", "lag_news_sector_intensity_10",
+    "known_news_sector_tone_surprise_5", "known_news_sector_tone_surprise_10",
+    "known_news_sector_intensity_5", "known_news_sector_intensity_10",
 )
 GDELT_MODEL_FEATURES = (*GDELT_RAW_FEATURES, *GDELT_DYNAMIC_FEATURES)
 SANCTION_MODEL_FEATURES = (
-    "lag_ev_targeted_n", "lag_ev_tightening", "lag_ev_easing",
-    "lag_ev_targeted_3d", "lag_ev_targeted_5d",
-    "lag_ev_tightening_3d", "lag_ev_tightening_5d", "lag_ev_tightening_3d_decay", "lag_ev_tightening_5d_decay",
-    "lag_ev_easing_3d", "lag_ev_easing_5d", "lag_ev_easing_3d_decay", "lag_ev_easing_5d_decay",
-    "lag_ev_days_since_tightening",
+    "known_ev_targeted_n", "known_ev_tightening", "known_ev_easing",
+    "known_ev_targeted_3d", "known_ev_targeted_5d",
+    "known_ev_tightening_3d", "known_ev_tightening_5d", "known_ev_tightening_3d_decay", "known_ev_tightening_5d_decay",
+    "known_ev_easing_3d", "known_ev_easing_5d", "known_ev_easing_3d_decay", "known_ev_easing_5d_decay",
+    "known_ev_days_since_tightening",
 )
 # Severity-weighted and measure-specific history (features_models.INTENSITY_COLS).
 INTENSITY_MODEL_FEATURES = (
-    "lag_ev_severity_5d", "lag_ev_severity_20d", "lag_ev_major_20d", "lag_ev_days_since_major",
-    "lag_ev_log_designated_5d", "lag_ev_trade_measure_5d",
+    "known_ev_severity_5d", "known_ev_severity_20d", "known_ev_major_20d", "known_ev_days_since_major",
+    "known_ev_log_designated_5d", "known_ev_trade_measure_5d",
 )
 RIDGE_ALPHAS = np.logspace(-2, 5, 12)
+# Fixed, deliberately conservative settings: shallow trees, large leaves and
+# no early stopping (sklearn's early stopping uses a random, not
+# chronological, validation split).  Trees need no feature scaling.
+GBM_PARAMS = dict(
+    learning_rate=0.05, max_iter=150, max_depth=3, min_samples_leaf=40,
+    l2_regularization=1.0, early_stopping=False, random_state=0,
+)
+# ARIMAX is estimated by unpenalised maximum likelihood, so it receives a
+# compact, low-collinearity subset of the M3 predictors: news level, news
+# shock and news attention, plus the decayed tightening and easing history.
+ARIMAX_EXOG_FEATURES = (
+    "known_news_sector_tone", "known_news_sector_tone_surprise_5", "known_news_sector_share",
+    "known_ev_tightening_5d_decay", "known_ev_easing_5d_decay",
+)
+# (p, 0, q) on returns: d = 0 because daily returns are already stationary.
+ARIMA_ORDERS = tuple((p, 0, q) for p in range(3) for q in range(3))
+ARIMA_SCALE = 100.0  # fit on percent returns; the likelihood is better conditioned
 
 
 @dataclass(frozen=True)
@@ -77,6 +131,7 @@ class ModelSpec:
     features: tuple[str, ...]
     available: bool
     note: str = ""
+    family: str = "ridge"
 
 
 @dataclass
@@ -132,7 +187,10 @@ def prepare_evaluation_panel(panel: pd.DataFrame, max_lags: int | None = None) -
         for column in data.columns if (match := PRICE_LAG.fullmatch(str(column)))
     ]
     lag_count = max_lags or max(configured_lags, default=config.LAGS)
-    for lag in range(1, lag_count + 1):
+    # The gold panel's own ret_lag1..L start one session before the origin;
+    # rebuild them so ret_lag0 (the origin-day return) is included.
+    data = data.drop(columns=[column for column in data.columns if PRICE_LAG.fullmatch(str(column))])
+    for lag in range(lag_count):
         data[f"ret_lag{lag}"] = data.groupby("asset", sort=False)["ret"].shift(lag)
 
     news_raw = [
@@ -143,48 +201,61 @@ def prepare_evaluation_panel(panel: pd.DataFrame, max_lags: int | None = None) -
     sanction_raw = [column for column in data.columns if str(column).startswith("ev_")]
     if "news_coverage_masked" in data:
         data["news_coverage_masked"] = _as_bool(data["news_coverage_masked"])
-        data["lag_news_coverage_masked"] = (
-            data.groupby("asset", sort=False)["news_coverage_masked"].shift(1).fillna(False).astype(bool)
-        )
+        data["known_news_coverage_masked"] = data["news_coverage_masked"].astype(bool)
     else:
-        data["lag_news_coverage_masked"] = False
-    lagged_columns: dict[str, pd.Series] = {}
+        data["known_news_coverage_masked"] = False
+    known_columns: dict[str, pd.Series] = {}
     for column in dict.fromkeys(news_raw):
         data[column] = pd.to_numeric(data[column], errors="coerce")
-        # A source-coverage gap is intentionally retained as NaN after
-        # lagging.  It is removed before fitting rather than imputed as zero.
-        lagged_columns[f"lag_{column}"] = data.groupby("asset", sort=False)[column].shift(1)
+        # News on row t was published before close t (see module docstring).
+        # A source-coverage gap stays NaN and is removed before fitting rather
+        # than imputed as zero.
+        known_columns[f"known_{column}"] = data[column]
     for column in dict.fromkeys(sanction_raw):
         data[column] = pd.to_numeric(data[column], errors="coerce")
-        lagged_columns[f"lag_{column}"] = data.groupby("asset", sort=False)[column].shift(1).fillna(0.0)
-    if lagged_columns:
+        # Release time is unknown, so an event dated t is only usable at t+1.
+        known_columns[f"known_{column}"] = data.groupby("asset", sort=False)[column].shift(1).fillna(0.0)
+    if known_columns:
         # Add the derived block in one operation: the daily panel contains
         # many GDELT diagnostics, and repeated insertion leaves pandas with a
         # fragmented frame (a performance warning, not a modelling change).
-        data = pd.concat([data, pd.DataFrame(lagged_columns, index=data.index)], axis=1)
+        data = pd.concat([data, pd.DataFrame(known_columns, index=data.index)], axis=1)
     for target in ("fwd1", "fwd5"):
         if target in data:
             data[target] = pd.to_numeric(data[target], errors="coerce")
     return data.sort_values(["asset", "date"]).reset_index(drop=True)
 
 
-def assert_lagged_features(features: Iterable[str]) -> None:
-    """Reject target/current-period fields before fitting any model."""
+def assert_known_features(features: Iterable[str]) -> None:
+    """Reject target/future or unprepared fields before fitting any model."""
     invalid = [
         str(column) for column in features
-        if not PRICE_LAG.fullmatch(str(column)) and not str(column).startswith("lag_")
+        if not PRICE_LAG.fullmatch(str(column)) and not str(column).startswith("known_")
     ]
     if invalid:
         future = [column for column in invalid if column.startswith("fwd") or column in {"ret", "target"}]
-        detail = "target/future" if future else "unlagged"
+        detail = "target/future" if future else "unprepared (not lagged to the forecast origin)"
         raise ValueError(
-            f"All evaluation features must be lagged; {detail} feature(s) found: "
+            f"All evaluation features must be known at the forecast origin (lagged); {detail} feature(s) found: "
             + ", ".join(invalid)
         )
 
 
+def _statsmodels_available() -> bool:
+    try:
+        from statsmodels.tsa.statespace.sarimax import SARIMAX  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 def model_specs(panel: pd.DataFrame) -> dict[str, ModelSpec]:
-    """Build the active B0/B1/M1/M2/M3/M4 GDELT-and-sanctions ablation suite."""
+    """Build the Ridge (B/M), gradient-boosting (G) and ARIMA (A) ablation suite.
+
+    In every family the ``1`` model is price only and the ``3`` model adds
+    GDELT V2Tone and sanctions; B0 is the shared naive benchmark.  M4 adds
+    sanctions-intensity features to M2.
+    """
     price = tuple(sorted(
         (column for column in panel.columns if PRICE_LAG.fullmatch(str(column))),
         key=lambda column: int(str(column).removeprefix("ret_lag")),
@@ -192,26 +263,39 @@ def model_specs(panel: pd.DataFrame) -> dict[str, ModelSpec]:
     gdelt_available = all(column in panel.columns for column in GDELT_RAW_FEATURES)
     gdelt = GDELT_MODEL_FEATURES if gdelt_available else ()
     sanctions = tuple(column for column in SANCTION_MODEL_FEATURES if column in panel.columns)
+    arimax_news = tuple(column for column in ARIMAX_EXOG_FEATURES if column in gdelt)
+    arimax_sanctions = tuple(column for column in ARIMAX_EXOG_FEATURES if column in sanctions)
+    statsmodels_ok = _statsmodels_available()
     intensity = tuple(column for column in INTENSITY_MODEL_FEATURES if column in panel.columns)
 
     def spec(name: str, features: tuple[str, ...], required: tuple[tuple[str, tuple[str, ...]], ...]) -> ModelSpec:
         missing = [label for label, columns in required if not columns]
-        return ModelSpec(name, features, not missing, "" if not missing else "Missing " + ", ".join(missing) + " features.")
+        note = "" if not missing else "Missing " + ", ".join(missing) + " features."
+        available = not missing
+        if MODEL_FAMILY[name] == "arima" and not statsmodels_ok:
+            available, note = False, (note + " " if note else "") + "statsmodels is not installed."
+        return ModelSpec(name, features, available, note, MODEL_FAMILY[name])
 
+    full = (("price lag", price), ("GDELT", gdelt), ("sanctions", sanctions))
     specs = {
-        "B0": ModelSpec("B0", (), True),
+        "B0": ModelSpec("B0", (), True, family="naive"),
         "B1": spec("B1", price, (("price lag", price),)),
         "M1": spec("M1", price + gdelt, (("price lag", price), ("GDELT", gdelt))),
         "M2": spec("M2", price + sanctions, (("price lag", price), ("sanctions", sanctions))),
-        "M3": spec("M3", price + gdelt + sanctions, (
-            ("price lag", price), ("GDELT", gdelt), ("sanctions", sanctions),
+        "M3": spec("M3", price + gdelt + sanctions, full),
+        "G1": spec("G1", price, (("price lag", price),)),
+        "G3": spec("G3", price + gdelt + sanctions, full),
+        # ARIMA models the return series itself, so it takes no lag columns.
+        "A1": spec("A1", (), ()),
+        "A3": spec("A3", arimax_news + arimax_sanctions, (
+            ("GDELT", arimax_news), ("sanctions", arimax_sanctions),
         )),
         "M4": spec("M4", price + sanctions + intensity, (
             ("price lag", price), ("sanctions", sanctions), ("sanctions intensity", intensity),
         )),
     }
     for item in specs.values():
-        assert_lagged_features(item.features)
+        assert_known_features(item.features)
     return specs
 
 
@@ -276,26 +360,39 @@ def _fit_predictions(train: pd.DataFrame, test: pd.DataFrame, target: str, spec:
             x_train[:, column] = rng.permutation(x_train[:, column])
             x_test[:, column] = rng.permutation(x_test[:, column])
 
-    # Alpha is selected only inside the outer expanding training window, using
-    # chronological inner folds. This gives weak/high-dimensional news inputs
-    # a strong shrinkage path without exposing any outer-test returns.
-    inner_splits = min(4, max(2, len(train) // 80))
-    if len(train) >= 40 and inner_splits >= 2:
-        regressor = make_pipeline(
-            StandardScaler(), RidgeCV(alphas=RIDGE_ALPHAS, cv=TimeSeriesSplit(n_splits=inner_splits))
-        )
+    if spec.family == "gbm":
+        regressor = HistGradientBoostingRegressor(**GBM_PARAMS)
+        classifier = HistGradientBoostingClassifier(**GBM_PARAMS)
     else:
-        regressor = make_pipeline(StandardScaler(), Ridge(alpha=float(RIDGE_ALPHAS[-1])))
-    regressor.fit(x_train, y_regression)
-    return_prediction = regressor.predict(x_test)
-    if np.unique(y_classification).size < 2:
-        probability = np.full(len(test), float(y_classification[0]), dtype=float)
-        direction = np.full(len(test), int(y_classification[0]), dtype=int)
-    else:
+        # Alpha is selected only inside the outer expanding training window,
+        # using chronological inner folds. This gives weak/high-dimensional
+        # news inputs a strong shrinkage path without exposing outer-test returns.
+        inner_splits = min(4, max(2, len(train) // 80))
+        # An h-session target overlaps the next h-1 rows, so the inner
+        # validation blocks skip that many rows after each inner training window.
+        horizon = int(target.removeprefix("fwd")) if target.removeprefix("fwd").isdigit() else 1
+        if len(train) >= 40 and inner_splits >= 2:
+            regressor = make_pipeline(
+                StandardScaler(),
+                RidgeCV(alphas=RIDGE_ALPHAS, cv=TimeSeriesSplit(n_splits=inner_splits, gap=max(horizon - 1, 0))),
+            )
+        else:
+            regressor = make_pipeline(StandardScaler(), Ridge(alpha=float(RIDGE_ALPHAS[-1])))
         classifier = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2_000, random_state=0))
-        classifier.fit(x_train, y_classification)
-        probability = classifier.predict_proba(x_test)[:, 1]
-        direction = (probability >= 0.5).astype(int)
+    # On a few hundred rows OpenMP thread start-up dominates gradient boosting:
+    # one thread was 20-70x faster than all cores on a 22-core machine.
+    # (threadpoolctl is a scikit-learn dependency.)
+    threads = threadpool_limits(limits=1, user_api="openmp") if spec.family == "gbm" else nullcontext()
+    with threads:
+        regressor.fit(x_train, y_regression)
+        return_prediction = regressor.predict(x_test)
+        if np.unique(y_classification).size < 2:
+            probability = np.full(len(test), float(y_classification[0]), dtype=float)
+            direction = np.full(len(test), int(y_classification[0]), dtype=int)
+        else:
+            classifier.fit(x_train, y_classification)
+            probability = classifier.predict_proba(x_test)[:, 1]
+            direction = (probability >= 0.5).astype(int)
     return return_prediction, probability, direction
 
 
@@ -303,12 +400,12 @@ def _add_fold_news_surprises(frame: pd.DataFrame) -> pd.DataFrame:
     """Build causal sector-tone surprises from data available at each forecast origin.
 
     The caller invokes this separately for each outer fold and only passes rows
-    through that fold's last test date.  ``lag_news_sector_tone`` already
-    represents the prior trading day's available news; the additional shift in
-    the baseline therefore uses only earlier source observations.
+    through that fold's last test date.  ``known_news_sector_tone`` is the news
+    available by the origin close; the baseline is shifted one session, so a
+    surprise compares today's tone with strictly earlier observations.
     """
     out = frame.sort_values("date").copy()
-    tone_name, count_name = "lag_news_sector_tone", "lag_news_sector_count"
+    tone_name, count_name = "known_news_sector_tone", "known_news_sector_count"
     if tone_name not in out or count_name not in out:
         return out
     tone = pd.to_numeric(out[tone_name], errors="coerce")
@@ -316,15 +413,150 @@ def _add_fold_news_surprises(frame: pd.DataFrame) -> pd.DataFrame:
     for window in (5, 10):
         baseline = tone.shift(1).rolling(window, min_periods=window).mean()
         surprise = tone - baseline
-        out[f"lag_news_sector_tone_surprise_{window}"] = surprise
-        out[f"lag_news_sector_intensity_{window}"] = surprise * np.log1p(count)
+        out[f"known_news_sector_tone_surprise_{window}"] = surprise
+        out[f"known_news_sector_intensity_{window}"] = surprise * np.log1p(count)
     return out
+
+
+def purge_overlapping_training_rows(train: pd.DataFrame, target_end: pd.Series,
+                                    test_start: pd.Timestamp) -> pd.DataFrame:
+    """Drop training rows whose target is still being realised at ``test_start``.
+
+    The date-level embargo counts union-calendar dates; an asset's h-session
+    target can span more of them around its own holidays. Purging on each
+    row's own target end date keeps every training label strictly earlier
+    than the first test date.
+    """
+    ends = pd.to_datetime(target_end.reindex(train.index))
+    return train.loc[ends.notna() & (ends < pd.Timestamp(test_start))]
 
 
 def _static_input_features(features: Iterable[str]) -> set[str]:
     """Return saved-panel columns required before fold-local news engineering."""
     dynamic = set(GDELT_DYNAMIC_FEATURES)
     return {feature for feature in features if feature not in dynamic}
+
+
+# --------------------------------------------------------------------------
+# ARIMA / ARIMAX
+# --------------------------------------------------------------------------
+# The series is indexed by forecast origin: y[t] = fwd1[t], the t -> t+1
+# return, and the ARIMAX regressors on row t are the features known at
+# close t.  The one-step prediction of y[t] therefore conditions only on
+# y[<t] (returns up to close t) and row-t features: the same information
+# set as every other model.  Parameters are estimated on the fold's training
+# rows only and then held fixed while the Kalman filter runs through the
+# embargo and test rows, using returns as they become known.
+
+def _fit_sarimax(endog: np.ndarray, exog: np.ndarray | None, order: tuple[int, int, int]):
+    from statsmodels.tsa.statespace.sarimax import SARIMAX
+
+    with warnings.catch_warnings():
+        # Near-white-noise returns routinely trigger convergence and
+        # starting-value warnings; the fitted AIC/likelihood is still valid.
+        warnings.simplefilter("ignore")
+        return SARIMAX(endog, exog=exog, order=order, trend="c").fit(disp=False, maxiter=200)
+
+
+def select_arma_order(endog: np.ndarray) -> tuple[int, int, int]:
+    """Lowest-AIC (p, 0, q) over ``ARIMA_ORDERS`` for one training series."""
+    best, best_aic = (0, 0, 0), np.inf
+    for order in ARIMA_ORDERS:
+        try:
+            aic = float(_fit_sarimax(endog, None, order).aic)
+        except Exception:  # an order that cannot be estimated is simply skipped
+            continue
+        if np.isfinite(aic) and aic < best_aic:
+            best, best_aic = order, aic
+    return best
+
+
+def _arima_training_endog(fold_data: pd.DataFrame, train_mask: np.ndarray, rng: np.random.Generator,
+                          shuffle_labels: bool) -> np.ndarray:
+    """Scaled training series, NaN outside the fold's eligible training rows."""
+    returns = fold_data["fwd1"].to_numpy(dtype=float) * ARIMA_SCALE
+    positions = np.flatnonzero(train_mask)
+    endog = np.full(positions[-1] + 1, np.nan)
+    endog[positions] = rng.permutation(returns[positions]) if shuffle_labels else returns[positions]
+    return endog
+
+
+def arima_path_means(fold_data: pd.DataFrame, train_mask: np.ndarray, exog_columns: Iterable[str],
+                     order: tuple[int, int, int], max_horizon: int, rng: np.random.Generator,
+                     shuffle_labels: bool = False, shuffle_features: bool = False) -> pd.DataFrame:
+    """Per-origin expected daily returns for steps 1..``max_horizon`` and the one-step s.d.
+
+    ``fold_data`` is one asset's contiguous rows up to the fold's last test
+    date; ``train_mask`` marks the rows used for estimation.  Missing values
+    in the series (excluded rows) are skipped by the Kalman filter.  For steps
+    beyond the first, the regressors are held at their origin values: later
+    news and sanctions are not known at the origin.
+    """
+    returns = fold_data["fwd1"].to_numpy(dtype=float) * ARIMA_SCALE
+    train_positions = np.flatnonzero(train_mask)
+    endog_fit = _arima_training_endog(fold_data, train_mask, rng, shuffle_labels)
+    n = len(fold_data)
+
+    exog = None
+    columns = list(exog_columns)
+    if columns:
+        raw = fold_data[columns].to_numpy(dtype=float)
+        mean = np.nanmean(raw[train_positions], axis=0)
+        std = np.nanstd(raw[train_positions], axis=0)
+        keep = np.isfinite(std) & (std > 1e-12)  # e.g. no targeted sanction in the window yet
+        if keep.any():
+            # Rows with missing regressors are never estimation or test rows;
+            # in the filter pass they take the training mean.
+            exog = np.nan_to_num((raw[:, keep] - mean[keep]) / std[keep], nan=0.0)
+            if shuffle_features:
+                test_positions = np.setdiff1d(np.arange(n), train_positions)
+                for column in range(exog.shape[1]):
+                    exog[train_positions, column] = rng.permutation(exog[train_positions, column])
+                    exog[test_positions, column] = rng.permutation(exog[test_positions, column])
+    # Under the shuffled-feature check the conditioning history is noise too.
+    history = rng.permutation(returns) if shuffle_features else returns
+
+    try:
+        fitted = _fit_sarimax(endog_fit, None if exog is None else exog[:len(endog_fit)], order)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            filtered = fitted.apply(history, exog=exog).filter_results
+        state = filtered.predicted_state[:, :n]  # E[state_t | y_<t]
+        design = filtered.design[..., 0]
+        transition = filtered.transition[..., 0]
+        state_intercept = filtered.state_intercept
+        obs_intercept = filtered.obs_intercept[0]  # trend/regression term on row t
+        means = np.empty((max_horizon, n))
+        for step in range(max_horizon):
+            if step:
+                state = transition @ state + (state_intercept if state_intercept.shape[-1] > 1 else state_intercept[:, [0]])
+            means[step] = (design @ state)[0] + obs_intercept
+        sigma = np.sqrt(np.maximum(filtered.forecasts_error_cov[0, 0, :n], 0.0))
+        if not (np.isfinite(means).all() and np.isfinite(sigma).all()):
+            raise ValueError("non-finite ARIMA forecast")
+    except Exception as error:
+        log.warning("ARIMA%s fit failed (%s); using the training mean for this fold.", order, error)
+        means = np.full((max_horizon, n), np.nanmean(endog_fit))
+        sigma = np.full(n, np.nanstd(endog_fit))
+    out = pd.DataFrame(
+        {f"step{step + 1}": means[step] / ARIMA_SCALE for step in range(max_horizon)}, index=fold_data.index
+    )
+    out["sigma"] = sigma / ARIMA_SCALE
+    return out
+
+
+def _arima_horizon_predictions(paths: pd.DataFrame, index: pd.Index,
+                               horizon: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compound daily step means into the h-session simple return and its direction."""
+    rows = paths.loc[index]
+    steps = rows[[f"step{step}" for step in range(1, int(horizon) + 1)]].to_numpy(dtype=float)
+    prediction = np.prod(1.0 + steps, axis=1) - 1.0
+    # Gaussian forecast: P(return > 0).  sqrt(h) scaling ignores the small
+    # serial correlation of the step errors; the rank-based AUC is unaffected.
+    scale = rows["sigma"].to_numpy(dtype=float) * np.sqrt(int(horizon))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        probability = np.where(scale > 0, stats.norm.cdf(prediction / scale), 0.5 + 0.5 * np.sign(prediction))
+    return prediction, probability, (probability >= 0.5).astype(int)
 
 
 def _prediction_rows(data: pd.DataFrame, folds: list[Fold], specs: dict[str, ModelSpec],
@@ -334,12 +566,24 @@ def _prediction_rows(data: pd.DataFrame, folds: list[Fold], specs: dict[str, Mod
     rng = np.random.default_rng(random_state)
     requested = tuple(models or MODEL_ORDER)
     available = [item for name, item in specs.items() if name in requested and item.available]
-    all_features = sorted({feature for item in available for feature in item.features})
+    # The common sample is defined by every available model, requested or
+    # not, so a subset run scores exactly the rows of the full run.
+    all_features = sorted({feature for item in specs.values() if item.available for feature in item.features})
     static_features = sorted(_static_input_features(all_features))
+    horizons = tuple(int(horizon) for horizon in horizons)
+    max_horizon = max(horizons, default=1)
     rows: list[dict] = []
     for asset, asset_data in data.groupby("asset", sort=True):
         asset_data = asset_data.sort_values("date").copy()
+        # ARIMA is fitted to the daily return series, so one fit per fold
+        # serves every horizon; its order is chosen once per asset on the
+        # first fold's training rows (which precede every test date).
+        arima_paths: dict[tuple[int, str], pd.DataFrame] = {}
+        arima_order: tuple[int, int, int] | None = None
+        next_day = asset_data["date"].shift(-1)
         for horizon in horizons:
+            # Date on which each row's h-session target is fully realised.
+            target_end = asset_data["date"].shift(-int(horizon))
             target = f"fwd{horizon}"
             if target not in asset_data:
                 continue
@@ -350,13 +594,15 @@ def _prediction_rows(data: pd.DataFrame, folds: list[Fold], specs: dict[str, Mod
                 fold_data = _add_fold_news_surprises(
                     asset_data.loc[asset_data["date"] <= fold.test_dates.max()]
                 )
-                coverage_gap = fold_data["lag_news_coverage_masked"].astype(bool) \
-                    if "lag_news_coverage_masked" in fold_data else pd.Series(False, index=fold_data.index)
+                coverage_gap = fold_data["known_news_coverage_masked"].astype(bool) \
+                    if "known_news_coverage_masked" in fold_data else pd.Series(False, index=fold_data.index)
                 # Keep a common sample for all active models for paired tests,
                 # while never treating a masked source outage as zero news.
                 clean = fold_data.loc[~coverage_gap].dropna(subset=[target, *static_features, *all_features]).copy()
-                train = clean.loc[clean["date"].isin(fold.train_dates)]
                 test = clean.loc[clean["date"].isin(fold.test_dates)]
+                train = purge_overlapping_training_rows(
+                    clean.loc[clean["date"].isin(fold.train_dates)], target_end, fold.test_dates.min()
+                )
                 if len(train) < 20 or len(test) < 2:
                     continue
                 historical_mean = float(train[target].mean())
@@ -365,12 +611,37 @@ def _prediction_rows(data: pd.DataFrame, folds: list[Fold], specs: dict[str, Mod
                 # Regime reporting reflects every included sanctions release.
                 # M2 remains asset-targeted because this field is not part of
                 # ``SANCTION_MODEL_FEATURES``.
-                event_source = test["lag_ev_sanctions_event_5d"] if "lag_ev_sanctions_event_5d" in test else pd.Series(0.0, index=test.index)
+                event_source = test["known_ev_sanctions_event_5d"] if "known_ev_sanctions_event_5d" in test else pd.Series(0.0, index=test.index)
                 event_week = pd.to_numeric(event_source, errors="coerce").fillna(0).gt(0)
                 for item in available:
-                    prediction, probability, direction = _fit_predictions(
-                        train, test, target, item, rng, shuffle_labels, shuffle_features
-                    )
+                    if item.family == "arima":
+                        key = (fold.number, item.name)
+                        if key not in arima_paths:
+                            # Same eligible rows as the other models, purged
+                            # for the one-session target ARIMA is fitted to.
+                            eligible = (
+                                ~coverage_gap
+                                & fold_data[[*static_features, *all_features, "fwd1"]].notna().all(axis=1)
+                                & fold_data["date"].isin(fold.train_dates)
+                                & (next_day.reindex(fold_data.index) < fold.test_dates.min())
+                            ).to_numpy()
+                            if arima_order is None:
+                                arima_order = select_arma_order(
+                                    _arima_training_endog(fold_data, eligible, rng, shuffle_labels)
+                                )
+                                log.info("%s: ARIMA order %s selected by AIC on the first training window.",
+                                         asset, arima_order)
+                            arima_paths[key] = arima_path_means(
+                                fold_data, eligible, item.features, arima_order, max_horizon, rng,
+                                shuffle_labels, shuffle_features,
+                            )
+                        prediction, probability, direction = _arima_horizon_predictions(
+                            arima_paths[key], test.index, horizon
+                        )
+                    else:
+                        prediction, probability, direction = _fit_predictions(
+                            train, test, target, item, rng, shuffle_labels, shuffle_features
+                        )
                     for position, date in enumerate(test["date"]):
                         rows.append({
                             "asset": asset,
@@ -495,8 +766,8 @@ def _unavailable_metric_rows(data: pd.DataFrame, specs: dict[str, ModelSpec], ho
     for asset in sorted(data["asset"].dropna().unique()):
         for horizon in horizons:
             for name in MODEL_ORDER:
-                item = specs[name]
-                if not item.available:
+                item = specs.get(name)
+                if item is not None and not item.available:
                     rows.append({
                         "asset": asset,
                         "horizon": int(horizon),
@@ -509,7 +780,29 @@ def _unavailable_metric_rows(data: pd.DataFrame, specs: dict[str, ModelSpec], ho
     return pd.DataFrame(rows)
 
 
-def _leakage_summary(predictions: pd.DataFrame, check: str, tolerance: float) -> pd.DataFrame:
+def shuffle_check_tolerance(majority_rate: pd.Series | float, n_oos: pd.Series | int,
+                            horizon: pd.Series | int, z: float = 3.0) -> pd.Series | float:
+    """Sampling-calibrated tolerance for a shuffled-data directional accuracy.
+
+    Under a shuffle, accuracy should not beat the majority rate beyond chance.
+    Overlapping ``h``-session targets carry about ``n / h`` independent
+    outcomes, so the binomial standard error uses that effective sample size.
+    """
+    effective_n = np.maximum(np.asarray(n_oos, dtype=float) / np.maximum(np.asarray(horizon, dtype=float), 1.0), 1.0)
+    p = np.asarray(majority_rate, dtype=float)
+    tolerance = z * np.sqrt(p * (1 - p) / effective_n)
+    if isinstance(majority_rate, pd.Series):
+        return pd.Series(tolerance, index=majority_rate.index)
+    return float(tolerance)
+
+
+def _leakage_summary(predictions: pd.DataFrame, check: str, tolerance: float | None,
+                     z: float = 3.0) -> pd.DataFrame:
+    """Shuffle sanity checks: shuffled labels/features must not beat chance.
+
+    These detect gross pipeline errors (e.g. a target column leaking into the
+    features); they cannot prove the absence of subtle look-ahead.
+    """
     metrics = summarize_metrics(predictions, bootstrap_reps=0)
     if metrics.empty:
         return metrics
@@ -517,10 +810,16 @@ def _leakage_summary(predictions: pd.DataFrame, check: str, tolerance: float) ->
         check=check,
         excess_over_majority=metrics["directional_accuracy"] - metrics["majority_class_rate"],
     )
-    metrics["passes"] = metrics["excess_over_majority"].le(tolerance)
+    if tolerance is None:
+        metrics["tolerance"] = shuffle_check_tolerance(
+            metrics["majority_class_rate"], metrics["n_oos"], metrics["horizon"], z
+        )
+    else:
+        metrics["tolerance"] = float(tolerance)
+    metrics["passes"] = metrics["excess_over_majority"].le(metrics["tolerance"])
     return metrics[[
         "check", "asset", "horizon", "model", "split", "n_oos", "directional_accuracy",
-        "majority_class_rate", "excess_over_majority", "passes",
+        "majority_class_rate", "excess_over_majority", "tolerance", "passes",
     ]]
 
 
@@ -541,13 +840,22 @@ def run_walk_forward(panel: pd.DataFrame, horizons: Iterable[int] = (1, 5),
                      initial_train: int = 504, test_step: int = 21, embargo: int = 5,
                      final_holdout: int = 63, include_final: bool = False,
                      bootstrap_reps: int = 500, bootstrap_block_size: int = 5,
-                     random_state: int = 42, leakage_tolerance: float = 0.10,
+                     random_state: int = 42, leakage_tolerance: float | None = None,
+                     leakage_z: float = 3.0, models: Iterable[str] | None = None,
                      ) -> EvaluationResult:
     """Evaluate the active GDELT V2Tone and sanctions suite on common folds.
 
     The final hold-out is not evaluated until ``include_final`` is true.  The
     combined M3 ablation uses both GDELT V2Tone and sanctions predictors.
+    Shuffle sanity checks use a sampling-calibrated tolerance (``leakage_z``
+    standard errors) unless a fixed ``leakage_tolerance`` is supplied.
+    ``models`` restricts the run to a subset of ``MODEL_ORDER`` (default: all);
+    the folds, embargo and eligible rows are those of the full suite.
     """
+    requested = tuple(models or MODEL_ORDER)
+    unknown = sorted(set(requested) - set(MODEL_ORDER))
+    if unknown:
+        raise ValueError(f"Unknown model(s): {', '.join(unknown)}. Choose from {', '.join(MODEL_ORDER)}.")
     data = prepare_evaluation_panel(panel)
     horizons = tuple(int(value) for value in horizons if f"fwd{int(value)}" in data.columns)
     if not horizons:
@@ -556,14 +864,16 @@ def run_walk_forward(panel: pd.DataFrame, horizons: Iterable[int] = (1, 5),
         data["date"].unique(), initial_train, test_step, embargo, final_holdout, include_final
     )
     specs = model_specs(data)
-    predictions = _prediction_rows(data, splits, specs, horizons, random_state)
+    predictions = _prediction_rows(data, splits, specs, horizons, random_state, models=requested)
     metrics = summarize_metrics(predictions, bootstrap_reps, bootstrap_block_size, random_state)
     regime_metrics = summarize_regime_metrics(predictions)
-    unavailable = _unavailable_metric_rows(data, specs, horizons)
+    unavailable = _unavailable_metric_rows(
+        data, {name: item for name, item in specs.items() if name in requested}, horizons
+    )
     if not unavailable.empty:
         metrics = pd.concat([metrics, unavailable], ignore_index=True, sort=False) if not metrics.empty else unavailable
 
-    leakage_models = tuple(name for name in MODEL_ORDER if name != "B0" and specs[name].available)
+    leakage_models = tuple(name for name in requested if name != "B0" and specs[name].available)
     shuffled_labels = _prediction_rows(
         data, splits, specs, horizons, random_state + 10_001, shuffle_labels=True, models=leakage_models
     )
@@ -571,8 +881,8 @@ def run_walk_forward(panel: pd.DataFrame, horizons: Iterable[int] = (1, 5),
         data, splits, specs, horizons, random_state + 20_001, shuffle_features=True, models=leakage_models
     )
     parts = [
-        _leakage_summary(shuffled_labels, "shuffled_label", leakage_tolerance),
-        _leakage_summary(shuffled_features, "shuffled_feature", leakage_tolerance),
+        _leakage_summary(shuffled_labels, "shuffled_label", leakage_tolerance, leakage_z),
+        _leakage_summary(shuffled_features, "shuffled_feature", leakage_tolerance, leakage_z),
     ]
     nonempty = [part for part in parts if not part.empty]
     leakage = pd.concat(nonempty, ignore_index=True) if nonempty else pd.DataFrame()
@@ -657,41 +967,51 @@ def holm_adjust(p_values: pd.Series) -> pd.Series:
 
 def significance_tests(predictions: pd.DataFrame, bootstrap_reps: int = 500,
                        block_size: int = 5, random_state: int = 42) -> pd.DataFrame:
-    """Run DM, Clark--West, McNemar, bootstrap, and Holm tests versus B1."""
-    if predictions.empty or "B1" not in set(predictions["model"]):
+    """Run DM, Clark--West, McNemar (h=1 only), bootstrap, and Holm tests.
+
+    Each candidate is paired with the price-only model of its own family
+    (``SIGNIFICANCE_BASELINE``: B0/M1/M2/M3/M4 vs B1, G3 vs G1, A3 vs A1), so
+    every test isolates the value of news and sanctions within one model
+    class.  Holm's correction is applied across the full grid of tests in
+    each split.
+    """
+    if predictions.empty:
         return pd.DataFrame()
     key_columns = ["asset", "horizon", "date", "fold", "split"]
     rows = []
     sequence = 0
     for (asset, horizon, split), group in predictions.groupby(["asset", "horizon", "split"], sort=True):
-        baseline = group.loc[group["model"] == "B1", [
-            *key_columns, "actual_return", "actual_direction", "pred_return", "pred_direction",
-        ]].rename(columns={"pred_return": "b1_prediction", "pred_direction": "b1_direction"})
         for model in MODEL_ORDER:
-            if model == "B1":
+            baseline_name = SIGNIFICANCE_BASELINE.get(model)
+            if baseline_name is None:
                 continue
+            baseline = group.loc[group["model"] == baseline_name, [
+                *key_columns, "actual_return", "actual_direction", "pred_return", "pred_direction",
+            ]].rename(columns={"pred_return": "baseline_prediction", "pred_direction": "baseline_direction"})
             candidate = group.loc[group["model"] == model, [*key_columns, "pred_return", "pred_direction"]].rename(
                 columns={"pred_return": "candidate_prediction", "pred_direction": "candidate_direction"}
             )
             paired = baseline.merge(candidate, on=key_columns, how="inner")
             if len(paired) < 3:
                 continue
-            b1_error = paired["actual_return"] - paired["b1_prediction"]
+            baseline_error = paired["actual_return"] - paired["baseline_prediction"]
             candidate_error = paired["actual_return"] - paired["candidate_prediction"]
-            loss_difference = b1_error.to_numpy() ** 2 - candidate_error.to_numpy() ** 2
+            loss_difference = baseline_error.to_numpy() ** 2 - candidate_error.to_numpy() ** 2
             loss_ci = block_bootstrap_ci(loss_difference, np.mean, block_size, bootstrap_reps, random_state + sequence)
             sequence += 1
             dm_stat, dm_p = diebold_mariano(loss_difference, int(horizon))
-            b1_correct = paired["actual_direction"].to_numpy() == paired["b1_direction"].to_numpy()
+            baseline_correct = paired["actual_direction"].to_numpy() == paired["baseline_direction"].to_numpy()
             candidate_correct = paired["actual_direction"].to_numpy() == paired["candidate_direction"].to_numpy()
-            mc_stat, mc_p = mcnemar_test(b1_correct, candidate_correct)
-            tests = [
-                ("diebold_mariano_hac_harvey", dm_stat, dm_p, "two-sided"),
-                ("mcnemar_exact", mc_stat, mc_p, "two-sided"),
-            ]
-            if model in {"M1", "M2", "M3", "M4"}:
+            tests = [("diebold_mariano_hac_harvey", dm_stat, dm_p, "two-sided")]
+            # McNemar assumes independent pairs; overlapping h>1 targets are
+            # serially dependent, so the exact test would overstate evidence.
+            if int(horizon) == 1:
+                mc_stat, mc_p = mcnemar_test(baseline_correct, candidate_correct)
+                tests.append(("mcnemar_exact", mc_stat, mc_p, "two-sided"))
+            if model in CLARK_WEST_MODELS:
                 cw_stat, cw_p = clark_west(
-                    b1_error, candidate_error, paired["b1_prediction"], paired["candidate_prediction"], int(horizon)
+                    baseline_error, candidate_error, paired["baseline_prediction"], paired["candidate_prediction"],
+                    int(horizon),
                 )
                 tests.append(("clark_west", cw_stat, cw_p, "one-sided: candidate improves"))
             for test, statistic, p_value, alternative in tests:
@@ -700,10 +1020,11 @@ def significance_tests(predictions: pd.DataFrame, bootstrap_reps: int = 500,
                     "horizon": int(horizon),
                     "split": split,
                     "model": model,
-                    "comparison": "vs_B1",
+                    "baseline": baseline_name,
+                    "comparison": f"vs_{baseline_name}",
                     "test": test,
                     "n_oos": int(len(paired)),
-                    "mean_squared_error_difference_b1_minus_model": float(loss_difference.mean()),
+                    "mean_squared_error_difference_baseline_minus_model": float(loss_difference.mean()),
                     "loss_difference_ci_low": loss_ci[0],
                     "loss_difference_ci_high": loss_ci[1],
                     "statistic": statistic,
@@ -713,119 +1034,18 @@ def significance_tests(predictions: pd.DataFrame, bootstrap_reps: int = 500,
     output = pd.DataFrame(rows)
     if output.empty:
         return output
+    # One family per split: every asset x horizon x model x test comparison.
+    # (Correcting only across the seven assets of one model/horizon/test let
+    # chance rejections through when 150+ tests are reported together.)
     output["p_holm"] = np.nan
     output["holm_reject_0_05"] = False
-    for _, indices in output.groupby(["model", "horizon", "split", "test"]).groups.items():
+    output["holm_family_size"] = 0
+    for _, indices in output.groupby("split").groups.items():
         adjusted = holm_adjust(output.loc[indices, "p_value"])
         output.loc[indices, "p_holm"] = adjusted
         output.loc[indices, "holm_reject_0_05"] = adjusted.lt(0.05)
+        output.loc[indices, "holm_family_size"] = int(output.loc[indices, "p_value"].notna().sum())
     return output.sort_values(["split", "horizon", "model", "test", "asset"]).reset_index(drop=True)
-
-
-def _truthy(values: pd.Series) -> pd.Series:
-    """Normalise booleans/0/1 strings read from saved event CSVs."""
-    numeric = pd.to_numeric(values, errors="coerce")
-    text = values.astype("string").str.strip().str.lower()
-    return numeric.eq(1) | text.isin({"true", "yes", "y"})
-
-
-def market_model_event_study(prices: pd.DataFrame, events: pd.DataFrame,
-                             aligned: pd.DataFrame, windows: Iterable[tuple[int, int]] = ((0, 1), (0, 5), (-5, -1)),
-                             estimation_window: tuple[int, int] = (-120, -20),
-                             min_observations: int = 60) -> pd.DataFrame:
-    """Return ``include == 1`` CARs with market-model tightening/easing splits."""
-    price_data = _normalise_date_column(prices).set_index("date").sort_index()
-    event_data = events.copy()
-    event_data["include"] = pd.to_numeric(event_data.get("include", 0), errors="coerce")
-    event_data = event_data.loc[event_data["include"].eq(1)].copy()
-    if event_data.empty or aligned.empty:
-        return pd.DataFrame()
-    event_data["event_id"] = event_data["event_id"].astype(str)
-    directions = []
-    for row in event_data.itertuples(index=False):
-        tightening = _truthy(pd.Series([getattr(row, "tightening", False)])).iloc[0]
-        easing = _truthy(pd.Series([getattr(row, "easing", False)])).iloc[0]
-        if tightening:
-            directions.append({"event_id": row.event_id, "event_direction": "tightening"})
-        if easing:
-            directions.append({"event_id": row.event_id, "event_direction": "easing"})
-    if not directions:
-        return pd.DataFrame()
-    event_data = event_data.merge(pd.DataFrame(directions), on="event_id", how="inner")
-    aligned_data = aligned.copy()
-    aligned_data["event_day"] = pd.to_datetime(aligned_data["event_day"], errors="coerce").dt.normalize()
-    merged = aligned_data.merge(event_data, on="event_id", how="inner")
-    returns = price_data.pct_change(fill_method=None)
-    rows = []
-    for item in merged.itertuples(index=False):
-        asset = item.asset
-        if asset not in returns:
-            continue
-        benchmark = config.BENCHMARK_FOR.get(asset) or config.BENCHMARK_FOR["default"]
-        if benchmark not in returns or pd.isna(item.event_day):
-            continue
-        asset_returns = returns[asset].dropna()
-        benchmark_returns = returns[benchmark].reindex(asset_returns.index)
-        if item.event_day not in asset_returns.index:
-            continue
-        event_position = asset_returns.index.get_loc(item.event_day)
-        lo = max(event_position + estimation_window[0], 0)
-        hi = event_position + estimation_window[1]
-        estimation_asset = asset_returns.iloc[lo:hi]
-        estimation_benchmark = benchmark_returns.iloc[lo:hi]
-        valid = estimation_asset.notna() & estimation_benchmark.notna()
-        if int(valid.sum()) < min_observations:
-            continue
-        beta, alpha = np.polyfit(estimation_benchmark[valid], estimation_asset[valid], 1)
-        for left, right in windows:
-            start, end = event_position + left, event_position + right
-            if start < 0 or end >= len(asset_returns):
-                car = np.nan
-            else:
-                observed = asset_returns.iloc[start:end + 1]
-                expected = alpha + beta * benchmark_returns.iloc[start:end + 1]
-                abnormal = observed - expected
-                car = float(abnormal.sum()) if abnormal.notna().all() else np.nan
-            rows.append({
-                "event_id": item.event_id,
-                "asset": asset,
-                "benchmark": benchmark,
-                "event_day": item.event_day,
-                "direction": item.event_direction,
-                "window": f"[{left},{right}]",
-                "car": car,
-                "alpha": alpha,
-                "beta": beta,
-            })
-    return pd.DataFrame(rows)
-
-
-def summarize_event_study(cars: pd.DataFrame) -> pd.DataFrame:
-    """Summarise event-level CARs by asset, direction, and requested window."""
-    if cars.empty:
-        return pd.DataFrame(columns=["asset", "benchmark", "direction", "window", "n", "mean_car"])
-    clean = cars.dropna(subset=["car"]).drop_duplicates(["event_id", "asset", "direction", "window"])
-    rows = []
-    for keys, group in clean.groupby(["asset", "benchmark", "direction", "window"], sort=True):
-        values = group["car"].to_numpy(dtype=float)
-        n = len(values)
-        standard_error = values.std(ddof=1) / np.sqrt(n) if n > 1 else np.nan
-        t_stat = values.mean() / standard_error if standard_error and np.isfinite(standard_error) else np.nan
-        p_value = float(2 * stats.t.sf(abs(t_stat), df=n - 1)) if np.isfinite(t_stat) else np.nan
-        asset, benchmark, direction, window = keys
-        rows.append({
-            "asset": asset,
-            "benchmark": benchmark,
-            "direction": direction,
-            "window": window,
-            "n": n,
-            "mean_car": float(values.mean()),
-            "median_car": float(np.median(values)),
-            "std_car": float(values.std(ddof=1)) if n > 1 else np.nan,
-            "t_stat": t_stat,
-            "p_value": p_value,
-        })
-    return pd.DataFrame(rows)
 
 
 def write_plots(metrics: pd.DataFrame, predictions: pd.DataFrame, output_dir: str | Path) -> list[Path]:
@@ -848,7 +1068,7 @@ def write_plots(metrics: pd.DataFrame, predictions: pd.DataFrame, output_dir: st
             continue
         x = np.arange(len(assets), dtype=float)
         width = 0.82 / len(models)
-        fig, axis = plt.subplots(figsize=(max(9, len(assets) * 1.4), 5.5))
+        fig, axis = plt.subplots(figsize=(max(9, len(assets) * 0.35 * len(models)), 5.5))
         for position, model in enumerate(models):
             subset = frame.loc[frame["model"] == model].set_index("asset").reindex(assets)
             values = subset["directional_accuracy"].to_numpy(dtype=float)
@@ -874,20 +1094,22 @@ def write_plots(metrics: pd.DataFrame, predictions: pd.DataFrame, output_dir: st
     key = ["asset", "horizon", "date", "fold", "split"]
     cv_predictions = predictions.loc[predictions["split"] == "cv"]
     for horizon, frame in cv_predictions.groupby("horizon", sort=True):
-        baseline = frame.loc[frame["model"] == "B1", [*key, "actual_return", "pred_return"]].rename(
-            columns={"pred_return": "b1_prediction"}
-        )
         fig, axis = plt.subplots(figsize=(10, 5.5))
         plotted = False
         shaded_gaps: set[tuple[pd.Timestamp, pd.Timestamp]] = set()
-        for model in ("M1", "M2", "M3", "M4"):
+        for model, baseline_name in SIGNIFICANCE_BASELINE.items():
+            if model == "B0":
+                continue
+            baseline = frame.loc[frame["model"] == baseline_name, [*key, "actual_return", "pred_return"]].rename(
+                columns={"pred_return": "baseline_prediction"}
+            )
             candidate = frame.loc[frame["model"] == model, [*key, "pred_return"]].rename(
                 columns={"pred_return": "candidate_prediction"}
             )
             paired = baseline.merge(candidate, on=key, how="inner")
             if paired.empty:
                 continue
-            difference = (paired["actual_return"] - paired["b1_prediction"]) ** 2 - (
+            difference = (paired["actual_return"] - paired["baseline_prediction"]) ** 2 - (
                 paired["actual_return"] - paired["candidate_prediction"]
             ) ** 2
             cumulative = pd.DataFrame({"date": paired["date"], "difference": difference}) \
@@ -908,12 +1130,12 @@ def write_plots(metrics: pd.DataFrame, predictions: pd.DataFrame, output_dir: st
                     axis.axvspan(previous, current, color="0.7", alpha=0.18,
                                 label="masked coverage gap" if not shaded_gaps else None)
                     shaded_gaps.add(gap)
-            axis.plot(values.index, values.values, label=model)
+            axis.plot(values.index, values.values, label=f"{model} vs {baseline_name}")
             plotted = True
         if plotted:
             axis.axhline(0, color="black", linewidth=0.8)
-            axis.set_title(f"Cumulative OOS squared-error improvement versus B1, {horizon}-day horizon")
-            axis.set_ylabel("B1 squared error − candidate squared error")
+            axis.set_title(f"Cumulative OOS squared-error improvement over the price-only baseline, {horizon}-day horizon")
+            axis.set_ylabel("baseline squared error − candidate squared error")
             axis.legend()
             fig.autofmt_xdate()
             fig.tight_layout()
