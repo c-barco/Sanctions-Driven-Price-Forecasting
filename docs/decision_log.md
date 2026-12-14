@@ -380,6 +380,31 @@ iterations, one idea each, stopping at the first "good" result.
   not separate WHEAT from the other assets.
 - Metric and "good" as in the protocol (28 tests).
 
+**Iteration 3 result (`results/iterations/it03_tests.csv`): not good.** 4 of 28
+tests have raw p < 0.05, all with the candidate better and all for 1- or
+5-session volatility of defence stocks (RTX h5 p = 0.006, RHM h5 0.009, NOC h5
+0.013, RHM h1 0.023); the 5-session gain is positive for all five defence
+assets. With Holm over the 298 tests accumulated so far every adjusted p is
+1.0. Returns: no raw p < 0.05. The defence-volatility pattern is recorded as
+exploratory only; no later iteration is built on it, because choosing a test
+after seeing this pattern would bias it.
+
+### DL-019 - Iteration 4: topic-filtered GDELT tone surprise (idea 3)
+
+*Written on 14 December 2026, before iteration 4 was run.*
+
+- Hypothesis: unexpected changes in the tone of news on an asset's own topics
+  carry information that the tone level does not.
+- Topics per asset as configured (`config/config.yaml`, `news.asset_topics`):
+  defence stocks <- defence, conflict, sanctions; BRENT <- energy, sanctions;
+  WHEAT <- conflict, sanctions.
+- Added features, per topic: tone surprise = topic tone on day *t* minus its
+  mean over the previous 5 sessions, and the same against the previous 20
+  sessions (4 features for BRENT and WHEAT, 6 for the defence stocks). No tone
+  level, count or share. Tone on day *t* is news published before close *t*,
+  as in the main models; days in a news-coverage gap are excluded.
+- Baselines, metric, tests and "good" as in DL-018 (28 tests).
+
 ## Constraints and decisions still to make
 
 - **Interpret small samples cautiously.** Clustered events and test samples

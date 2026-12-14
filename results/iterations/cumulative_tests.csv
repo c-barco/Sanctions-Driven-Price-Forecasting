@@ -1,0 +1,299 @@
+iteration,experiment,asset,sector,target,horizon,model,loss,n,mean_gain,dm_stat,p_value,candidate_better,baseline_loss,candidate_loss,loss_change_pct,p_holm_cumulative,good
+1,H1 volatility: level/qlike/sector,commodity,commodity,volatility,1.0,V2,qlike,480,-0.13406453420687345,-1.8598225504739567,0.06352343296577094,False,,,,1.0,False
+1,H1 volatility: level/qlike/sector,commodity,commodity,volatility,5.0,V2,qlike,480,-0.13650452329934298,-1.28021413812434,0.20108945356796218,False,,,,1.0,False
+1,H1 volatility: level/qlike/sector,defence,defence,volatility,1.0,V2,qlike,495,0.000773006715255637,0.0462468084432122,0.9631322237020099,True,,,,1.0,False
+1,H1 volatility: level/qlike/sector,defence,defence,volatility,5.0,V2,qlike,495,-0.6665169964904815,-1.879016945119753,0.0608306975586987,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,BRENT,commodity,volatility,1.0,V2,qlike,480,-0.09432147739701867,-0.8837981019167559,0.37724858017096335,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,BRENT,commodity,volatility,5.0,V2,qlike,480,-0.08938798792734917,-1.133315721736644,0.25764861186697036,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,ITA,defence,volatility,1.0,V2,qlike,480,-0.024814957346466777,-0.783434995553021,0.4337589013382619,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,ITA,defence,volatility,5.0,V2,qlike,480,-0.24373893563967275,-1.1840877753680705,0.23696555757250184,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,LMT,defence,volatility,1.0,V2,qlike,480,0.04566645940085849,1.1579449758023956,0.24746352594185872,True,,,,1.0,False
+1,H1 volatility: level/qlike/asset,LMT,defence,volatility,5.0,V2,qlike,480,-0.12936369498438002,-1.267105885153132,0.2057331385689562,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,NOC,defence,volatility,1.0,V2,qlike,480,0.02227885519726319,0.8989344956418454,0.3691392090545597,True,,,,1.0,False
+1,H1 volatility: level/qlike/asset,NOC,defence,volatility,5.0,V2,qlike,480,-0.2115520064055014,-1.5509680575761196,0.12156976955468263,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,RHM,defence,volatility,1.0,V2,qlike,486,0.001142282354580197,0.07414163735320106,0.940928253154115,True,,,,1.0,False
+1,H1 volatility: level/qlike/asset,RHM,defence,volatility,5.0,V2,qlike,486,0.05365115078292456,1.0440382790619263,0.29698777189708714,True,,,,1.0,False
+1,H1 volatility: level/qlike/asset,RTX,defence,volatility,1.0,V2,qlike,480,-0.04303821772575479,-0.7472670477872214,0.4552690395235786,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,RTX,defence,volatility,5.0,V2,qlike,480,-2.9044430862595383,-1.6368959229402436,0.1023090025415547,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,WHEAT,commodity,volatility,1.0,V2,qlike,480,-0.1738075910167283,-1.8949411987254638,0.05870208844045537,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,WHEAT,commodity,volatility,5.0,V2,qlike,480,-0.1836210586713368,-1.1746634955138133,0.2407129942821348,False,,,,1.0,False
+1,H1 volatility: level/qlike/sector,commodity,commodity,volatility,1.0,V3,qlike,480,-0.04739784783204806,-1.5089802417739717,0.13196313069443347,False,,,,1.0,False
+1,H1 volatility: level/qlike/sector,commodity,commodity,volatility,5.0,V3,qlike,480,-0.012951143713104742,-1.969778502695613,0.04943948125885337,False,,,,1.0,False
+1,H1 volatility: level/qlike/sector,defence,defence,volatility,1.0,V3,qlike,495,-0.054336863780864976,-1.7225042987646058,0.08560407785513395,False,,,,1.0,False
+1,H1 volatility: level/qlike/sector,defence,defence,volatility,5.0,V3,qlike,495,0.0004851481976868476,0.07803403689045983,0.9378325746419944,True,,,,1.0,False
+1,H1 volatility: level/qlike/asset,BRENT,commodity,volatility,1.0,V3,qlike,480,-0.010590295214516819,-0.584178119676271,0.5593754899844785,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,BRENT,commodity,volatility,5.0,V3,qlike,480,-0.016048652850631045,-1.2425578888758237,0.21463873794194194,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,ITA,defence,volatility,1.0,V3,qlike,480,-0.12712039911775147,-1.668127330187684,0.09594397408744404,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,ITA,defence,volatility,5.0,V3,qlike,480,-0.007760545765197163,-0.6479960389274514,0.5172979907919818,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,LMT,defence,volatility,1.0,V3,qlike,480,-0.06978696384844431,-1.171846779912373,0.24184110783272458,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,LMT,defence,volatility,5.0,V3,qlike,480,-0.012438595273824514,-0.9168455631659541,0.35968494724925487,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,NOC,defence,volatility,1.0,V3,qlike,480,-0.07019142270123532,-0.8381633247743014,0.40235702080383523,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,NOC,defence,volatility,5.0,V3,qlike,480,0.012923900592614272,0.8592426305161844,0.3906364647218517,True,,,,1.0,False
+1,H1 volatility: level/qlike/asset,RHM,defence,volatility,1.0,V3,qlike,486,-0.00019808287273438314,-0.6133099318991229,0.5399589348704078,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,RHM,defence,volatility,5.0,V3,qlike,486,0.0011024660315769761,0.6402052412369553,0.5223415009689567,True,,,,1.0,False
+1,H1 volatility: level/qlike/asset,RTX,defence,volatility,1.0,V3,qlike,480,-0.007083580672458603,-1.119028913745668,0.26368864504593653,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,RTX,defence,volatility,5.0,V3,qlike,480,0.009248794117585115,0.8068864761452021,0.4201323444260356,True,,,,1.0,False
+1,H1 volatility: level/qlike/asset,WHEAT,commodity,volatility,1.0,V3,qlike,480,-0.08420540044957929,-1.239527583993976,0.2157571243534464,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,WHEAT,commodity,volatility,5.0,V3,qlike,480,-0.00985363457557844,-2.107724843927868,0.03557379606640247,False,,,,1.0,False
+1,H1 volatility: level/qlike/sector,commodity,commodity,volatility,1.0,V4,qlike,480,-0.12514432129409087,-2.3055904827416778,0.02155988686504119,False,,,,1.0,False
+1,H1 volatility: level/qlike/sector,commodity,commodity,volatility,5.0,V4,qlike,480,-0.1120037329122661,-1.2655336283949874,0.2062953282123284,False,,,,1.0,False
+1,H1 volatility: level/qlike/sector,defence,defence,volatility,1.0,V4,qlike,495,-0.15723538549118202,-1.508766917987157,0.13199763463082798,False,,,,1.0,False
+1,H1 volatility: level/qlike/sector,defence,defence,volatility,5.0,V4,qlike,495,-0.49952953217690643,-1.9180647587529562,0.05567896419652514,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,BRENT,commodity,volatility,1.0,V4,qlike,480,-0.008785192628995518,-0.1962935171067271,0.8444636856816878,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,BRENT,commodity,volatility,5.0,V4,qlike,480,-0.030435982023325578,-0.8379174278324618,0.40249498138758305,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,ITA,defence,volatility,1.0,V4,qlike,480,-0.05457573932929986,-1.6516925023921825,0.09925261650548692,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,ITA,defence,volatility,5.0,V4,qlike,480,-0.3362692350744425,-1.7730884549089205,0.07684945260239194,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,LMT,defence,volatility,1.0,V4,qlike,480,-0.5618046557029858,-1.1375385684342296,0.25588189843637266,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,LMT,defence,volatility,5.0,V4,qlike,480,-0.328723061460263,-1.8517558269659962,0.06467605889778179,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,NOC,defence,volatility,1.0,V4,qlike,480,-0.1801787843561452,-0.9904326060314667,0.32246275751619086,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,NOC,defence,volatility,5.0,V4,qlike,480,0.03294148105206164,1.2683551922652754,0.205287222368212,True,,,,1.0,False
+1,H1 volatility: level/qlike/asset,RHM,defence,volatility,1.0,V4,qlike,486,0.0005744434253327682,0.46113183503716143,0.6449107452332151,True,,,,1.0,False
+1,H1 volatility: level/qlike/asset,RHM,defence,volatility,5.0,V4,qlike,486,0.006987906467794483,0.860591848135538,0.38988809936973584,True,,,,1.0,False
+1,H1 volatility: level/qlike/asset,RTX,defence,volatility,1.0,V4,qlike,480,-0.006999492307328877,-0.49851967513211415,0.6183466370840826,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,RTX,defence,volatility,5.0,V4,qlike,480,-1.9486248057284847,-1.4871192067560923,0.13764127291760586,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,WHEAT,commodity,volatility,1.0,V4,qlike,480,-0.24150344995918616,-2.1310376549826504,0.033594626019012856,False,,,,1.0,False
+1,H1 volatility: level/qlike/asset,WHEAT,commodity,volatility,5.0,V4,qlike,480,-0.19357148380120662,-1.2360106550112941,0.2170603790510989,False,,,,1.0,False
+1,H1 volatility: level/sq_error/sector,commodity,commodity,volatility,1.0,V2,sq_error,480,3.186673505805571e-09,0.08645065106864962,0.9311443090078463,True,,,,1.0,False
+1,H1 volatility: level/sq_error/sector,commodity,commodity,volatility,5.0,V2,sq_error,480,2.220312735979213e-08,1.7546779012212004,0.07995376369895256,True,,,,1.0,False
+1,H1 volatility: level/sq_error/sector,defence,defence,volatility,1.0,V2,sq_error,495,2.2892304603666527e-09,0.8189285715632317,0.4132220482566185,True,,,,1.0,False
+1,H1 volatility: level/sq_error/sector,defence,defence,volatility,5.0,V2,sq_error,495,1.9755964877783033e-08,1.5264274666200899,0.1275434121107949,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,BRENT,commodity,volatility,1.0,V2,sq_error,480,9.38205808867397e-09,0.12749170789056044,0.8986047395403017,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,BRENT,commodity,volatility,5.0,V2,sq_error,480,4.222725303595031e-08,1.6703417242811907,0.09550502406709933,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,ITA,defence,volatility,1.0,V2,sq_error,480,1.1059852307829664e-09,1.0864089082307595,0.2778445308805197,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,ITA,defence,volatility,5.0,V2,sq_error,480,3.0280278089568534e-10,0.22033703823543244,0.825702553848282,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,LMT,defence,volatility,1.0,V2,sq_error,480,2.315494564303062e-09,0.9197299126783669,0.35817684641558784,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,LMT,defence,volatility,5.0,V2,sq_error,480,-1.735183411632601e-10,-0.11261476410439188,0.9103831579924331,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,NOC,defence,volatility,1.0,V2,sq_error,480,3.791512183721921e-09,2.079760151400195,0.038078758451737416,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,NOC,defence,volatility,5.0,V2,sq_error,480,-4.067087184477266e-10,-0.12709721696644155,0.8989167897606838,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,RHM,defence,volatility,1.0,V2,sq_error,486,4.8842360330299506e-09,0.36601595158493777,0.714512769135145,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,RHM,defence,volatility,5.0,V2,sq_error,486,1.1150847114778352e-07,1.7228685957722616,0.0855497144422659,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,RTX,defence,volatility,1.0,V2,sq_error,480,-2.7200615764977405e-10,-0.10226947150682192,0.9185855844553479,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,RTX,defence,volatility,5.0,V2,sq_error,480,-1.1792816231369406e-08,-1.5247543572153273,0.12798032864060865,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,WHEAT,commodity,volatility,1.0,V2,sq_error,480,-3.008711077062803e-09,-0.737617453984018,0.4611081237487536,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,WHEAT,commodity,volatility,5.0,V2,sq_error,480,2.1790016836339443e-09,0.5715007802786156,0.5679282915993413,True,,,,1.0,False
+1,H1 volatility: level/sq_error/sector,commodity,commodity,volatility,1.0,V3,sq_error,480,-1.6746649119989253e-08,-0.9711333471621042,0.33197200236526436,False,,,,1.0,False
+1,H1 volatility: level/sq_error/sector,commodity,commodity,volatility,5.0,V3,sq_error,480,-1.2086455550051153e-08,-2.01124556032355,0.044859215773357775,False,,,,1.0,False
+1,H1 volatility: level/sq_error/sector,defence,defence,volatility,1.0,V3,sq_error,495,-2.840748900080532e-10,-0.194104860666987,0.8461735673222804,False,,,,1.0,False
+1,H1 volatility: level/sq_error/sector,defence,defence,volatility,5.0,V3,sq_error,495,9.843723237319723e-10,1.2368672182025024,0.21672405098937966,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,BRENT,commodity,volatility,1.0,V3,sq_error,480,-2.6026753244773738e-08,-0.759120178980358,0.4481540626359125,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,BRENT,commodity,volatility,5.0,V3,sq_error,480,-2.1408685118838103e-08,-1.7786928436391052,0.07592427262783247,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,ITA,defence,volatility,1.0,V3,sq_error,480,2.3545189940262835e-09,1.3084136277697003,0.19136051710138904,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,ITA,defence,volatility,5.0,V3,sq_error,480,2.227824712769719e-09,1.4980767394812118,0.1347720019549501,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,LMT,defence,volatility,1.0,V3,sq_error,480,-2.912232271266637e-09,-1.1344550549157237,0.25717111476901283,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,LMT,defence,volatility,5.0,V3,sq_error,480,-6.310243473466305e-10,-0.5691787573087476,0.5695016263195956,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,NOC,defence,volatility,1.0,V3,sq_error,480,-2.153286059566443e-10,-0.04484873852652028,0.9642465667504183,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,NOC,defence,volatility,5.0,V3,sq_error,480,1.7517807082635289e-09,0.8663874870429543,0.386711464230186,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,RHM,defence,volatility,1.0,V3,sq_error,486,-1.129518203034552e-10,-0.44786268992719164,0.6544522764981026,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,RHM,defence,volatility,5.0,V3,sq_error,486,8.045810802634564e-10,0.47702968262712436,0.633555855347487,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,RTX,defence,volatility,1.0,V3,sq_error,480,-7.272781348965172e-10,-1.1530462749358743,0.24946645164255685,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,RTX,defence,volatility,5.0,V3,sq_error,480,8.851115963345855e-10,0.6368696569456083,0.5245139922876791,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,WHEAT,commodity,volatility,1.0,V3,sq_error,480,-7.46654499520477e-09,-1.9501670142114482,0.05173915668341137,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,WHEAT,commodity,volatility,5.0,V3,sq_error,480,-2.764225981264212e-09,-1.989133008470043,0.04725488587714287,False,,,,1.0,False
+1,H1 volatility: level/sq_error/sector,commodity,commodity,volatility,1.0,V4,sq_error,480,-5.4806214828436915e-09,-0.11859749614090356,0.9056439675296003,False,,,,1.0,False
+1,H1 volatility: level/sq_error/sector,commodity,commodity,volatility,5.0,V4,sq_error,480,1.3823643934063037e-08,1.3387252708942283,0.18129513488814908,True,,,,1.0,False
+1,H1 volatility: level/sq_error/sector,defence,defence,volatility,1.0,V4,sq_error,495,-3.05583019641253e-11,-0.022233175867309225,0.9822709310340225,False,,,,1.0,False
+1,H1 volatility: level/sq_error/sector,defence,defence,volatility,5.0,V4,sq_error,495,2.245590587517154e-09,1.1099143106987834,0.2675759368677093,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,BRENT,commodity,volatility,1.0,V4,sq_error,480,-7.981670417148613e-09,-0.08648514275440973,0.931116905832213,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,BRENT,commodity,volatility,5.0,V4,sq_error,480,2.5993834093163484e-08,1.2902769039749329,0.1975770412084723,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,ITA,defence,volatility,1.0,V4,sq_error,480,2.4621351532418425e-09,1.8854075263912395,0.05997978698218995,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,ITA,defence,volatility,5.0,V4,sq_error,480,1.9739698569439272e-09,0.9972632656541245,0.3191402505171064,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,LMT,defence,volatility,1.0,V4,sq_error,480,-3.1295845728889905e-09,-1.0446436664108527,0.29671458415545415,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,LMT,defence,volatility,5.0,V4,sq_error,480,-3.1579556941869184e-10,-0.2067662379206781,0.8362802872879145,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,NOC,defence,volatility,1.0,V4,sq_error,480,3.6137442513042925e-10,0.08942427973080268,0.9287821056730933,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,NOC,defence,volatility,5.0,V4,sq_error,480,4.491098674179911e-09,1.7668275131092717,0.07789389766842343,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,RHM,defence,volatility,1.0,V4,sq_error,486,5.485652446973031e-10,0.4994390989095919,0.6176965617388365,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,RHM,defence,volatility,5.0,V4,sq_error,486,8.482728540211346e-09,0.9187715657292364,0.3586717632658017,True,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,RTX,defence,volatility,1.0,V4,sq_error,480,-4.4986978947455054e-10,-0.3204031379409551,0.7488024698769533,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,RTX,defence,volatility,5.0,V4,sq_error,480,-2.7506439304710982e-09,-0.5542015226139982,0.5796995740796912,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,WHEAT,commodity,volatility,1.0,V4,sq_error,480,-2.979572548538806e-09,-0.7443622327541636,0.45702237089499426,False,,,,1.0,False
+1,H1 volatility: level/sq_error/asset,WHEAT,commodity,volatility,5.0,V4,sq_error,480,1.6534537749625884e-09,0.38028425031347524,0.7039029960277449,True,,,,1.0,False
+1,H1 volatility: log/qlike/sector,commodity,commodity,volatility,1.0,V2,qlike,480,0.011227144846680307,0.8972929925008292,0.37001335568791044,True,,,,1.0,False
+1,H1 volatility: log/qlike/sector,commodity,commodity,volatility,5.0,V2,qlike,480,0.013567875354493202,1.4684124593424543,0.14264858606915296,True,,,,1.0,False
+1,H1 volatility: log/qlike/sector,defence,defence,volatility,1.0,V2,qlike,495,0.0051474597480571085,0.3331835216819409,0.7391371168347431,True,,,,1.0,False
+1,H1 volatility: log/qlike/sector,defence,defence,volatility,5.0,V2,qlike,495,-0.021094737512379447,-0.7625773487931821,0.44607946146937,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,BRENT,commodity,volatility,1.0,V2,qlike,480,0.0181746945763447,0.7683645003849157,0.44264930654141615,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,BRENT,commodity,volatility,5.0,V2,qlike,480,0.01055171484831936,0.5481570409715762,0.5838394392969608,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,ITA,defence,volatility,1.0,V2,qlike,480,-0.04688910808555573,-1.4998714186617834,0.13430651054258094,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,ITA,defence,volatility,5.0,V2,qlike,480,-0.041971828032300956,-1.832806740922795,0.06745183791141028,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,LMT,defence,volatility,1.0,V2,qlike,480,-0.02846989262360082,-0.763128209980775,0.4457626070818073,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,LMT,defence,volatility,5.0,V2,qlike,480,-0.05847821511112639,-1.1919894424951856,0.23385559632789285,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,NOC,defence,volatility,1.0,V2,qlike,480,0.051188168527625644,2.086880211744584,0.03742710278316973,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,NOC,defence,volatility,5.0,V2,qlike,480,0.018102727687865285,0.6821539833764106,0.49547131123714816,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,RHM,defence,volatility,1.0,V2,qlike,486,0.024835030837323614,0.972773006131333,0.3311510328510329,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,RHM,defence,volatility,5.0,V2,qlike,486,0.027250594313304063,1.2004046707423013,0.23056819830710676,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,RTX,defence,volatility,1.0,V2,qlike,480,0.023287595560267806,0.7354577883697763,0.46242068940419223,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,RTX,defence,volatility,5.0,V2,qlike,480,-0.06536670503886463,-0.8376229298471125,0.4026602470425195,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,WHEAT,commodity,volatility,1.0,V2,qlike,480,0.0042795951170159175,0.5218128154558812,0.6020418645356961,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,WHEAT,commodity,volatility,5.0,V2,qlike,480,0.01658403586066704,1.669101990134173,0.0957505721730902,True,,,,1.0,False
+1,H1 volatility: log/qlike/sector,commodity,commodity,volatility,1.0,V3,qlike,480,-0.07464433321358172,-3.398245132812583,0.000734764655153916,False,,,,0.21895986723586697,False
+1,H1 volatility: log/qlike/sector,commodity,commodity,volatility,5.0,V3,qlike,480,-0.03777798955446559,-1.8089670514866727,0.07108295663397128,False,,,,1.0,False
+1,H1 volatility: log/qlike/sector,defence,defence,volatility,1.0,V3,qlike,495,-0.034710287352923475,-1.5130500225368322,0.13090642868954294,False,,,,1.0,False
+1,H1 volatility: log/qlike/sector,defence,defence,volatility,5.0,V3,qlike,495,-0.0022186374149209768,-0.2742928487911722,0.7839742411871236,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,BRENT,commodity,volatility,1.0,V3,qlike,480,-0.11810783122653637,-2.926535801229216,0.003590522486314857,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,BRENT,commodity,volatility,5.0,V3,qlike,480,-0.07044296504484106,-1.6970755697182307,0.0903319781172173,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,ITA,defence,volatility,1.0,V3,qlike,480,-0.022694647641438588,-1.6601270445027378,0.09754335071579402,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,ITA,defence,volatility,5.0,V3,qlike,480,-0.0013717071597607747,-0.19073723431132378,0.848812278716538,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,LMT,defence,volatility,1.0,V3,qlike,480,-0.06367637486975561,-0.9515260414639682,0.34181727948841534,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,LMT,defence,volatility,5.0,V3,qlike,480,-0.021553634804081862,-1.2292348729592024,0.21958725038008411,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,NOC,defence,volatility,1.0,V3,qlike,480,-0.04641491097827545,-0.9572514970800129,0.3389232137004767,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,NOC,defence,volatility,5.0,V3,qlike,480,0.005439865599884521,0.3442328408709823,0.7308222553782205,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,RHM,defence,volatility,1.0,V3,qlike,486,-0.002697540722307411,-0.20259031611382164,0.8395402163829728,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,RHM,defence,volatility,5.0,V3,qlike,486,-0.01139713654859183,-1.2411747513673121,0.2151411764449177,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,RTX,defence,volatility,1.0,V3,qlike,480,-0.03490204414297353,-1.7010120464436054,0.08958973113083217,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,RTX,defence,volatility,5.0,V3,qlike,480,0.02527044121603898,1.9763380403150768,0.04868975529079007,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,WHEAT,commodity,volatility,1.0,V3,qlike,480,-0.031180835200627064,-1.8304219818278422,0.06780803785401425,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,WHEAT,commodity,volatility,5.0,V3,qlike,480,-0.005113014064090125,-0.8312079442421578,0.4062703089528176,False,,,,1.0,False
+1,H1 volatility: log/qlike/sector,commodity,commodity,volatility,1.0,V4,qlike,480,-0.022163679230011567,-1.711106369068102,0.0877088813578483,False,,,,1.0,False
+1,H1 volatility: log/qlike/sector,commodity,commodity,volatility,5.0,V4,qlike,480,0.0005301580701602642,0.058305444545246464,0.953529645841537,True,,,,1.0,False
+1,H1 volatility: log/qlike/sector,defence,defence,volatility,1.0,V4,qlike,495,-0.02357212657563854,-1.0702963668933894,0.28500858297567055,False,,,,1.0,False
+1,H1 volatility: log/qlike/sector,defence,defence,volatility,5.0,V4,qlike,495,-0.017901942364529442,-0.7384950032749523,0.4605644011152509,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,BRENT,commodity,volatility,1.0,V4,qlike,480,-0.036664070129967016,-1.6167638253783543,0.10658761812620629,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,BRENT,commodity,volatility,5.0,V4,qlike,480,-0.014281285820830495,-0.9079152499505171,0.36437954164023967,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,ITA,defence,volatility,1.0,V4,qlike,480,-0.07804517155859697,-2.16176732325109,0.031130702846847623,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,ITA,defence,volatility,5.0,V4,qlike,480,-0.03876676831984156,-1.6739304245750035,0.09479707801918395,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,LMT,defence,volatility,1.0,V4,qlike,480,-0.07340066006247564,-1.2876123739336596,0.19850268252795303,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,LMT,defence,volatility,5.0,V4,qlike,480,-0.0668140626560116,-1.2908262595138185,0.1973865930918121,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,NOC,defence,volatility,1.0,V4,qlike,480,-0.007925767178985854,-0.17411444888184024,0.8618490795894964,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,NOC,defence,volatility,5.0,V4,qlike,480,0.026070769655356634,0.8530728733598263,0.39404525790370076,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,RHM,defence,volatility,1.0,V4,qlike,486,0.02242844278783582,1.2923252411783706,0.19685991447745982,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,RHM,defence,volatility,5.0,V4,qlike,486,0.00859208062422367,0.8857138526957948,0.3762106676755274,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,RTX,defence,volatility,1.0,V4,qlike,480,0.016120413075697105,0.7320378107822366,0.46450349760719867,True,,,,1.0,False
+1,H1 volatility: log/qlike/asset,RTX,defence,volatility,5.0,V4,qlike,480,-0.024502369271510956,-0.43352785323358417,0.6648265058278514,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,WHEAT,commodity,volatility,1.0,V4,qlike,480,-0.007663288330056127,-0.6280297791056391,0.5302837357323427,False,,,,1.0,False
+1,H1 volatility: log/qlike/asset,WHEAT,commodity,volatility,5.0,V4,qlike,480,0.015341601961151025,1.1927586828882175,0.23355439366314376,True,,,,1.0,False
+1,H1 volatility: log/sq_error/sector,commodity,commodity,volatility,1.0,V2,sq_error,480,-6.484779223028949e-09,-0.14810028173220863,0.882325949617448,False,,,,1.0,False
+1,H1 volatility: log/sq_error/sector,commodity,commodity,volatility,5.0,V2,sq_error,480,2.1936601052989963e-08,0.9654666228892346,0.33479832348874955,True,,,,1.0,False
+1,H1 volatility: log/sq_error/sector,defence,defence,volatility,1.0,V2,sq_error,495,6.2126709012204364e-09,1.1513278040000963,0.25015433538603143,True,,,,1.0,False
+1,H1 volatility: log/sq_error/sector,defence,defence,volatility,5.0,V2,sq_error,495,7.740877624090183e-09,1.5584463522026162,0.11976785891481637,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,BRENT,commodity,volatility,1.0,V2,sq_error,480,-1.6676530334027747e-08,-0.19060362459536714,0.8489169050051121,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,BRENT,commodity,volatility,5.0,V2,sq_error,480,3.80490233136392e-08,0.8354945385266025,0.40385586509287413,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,ITA,defence,volatility,1.0,V2,sq_error,480,-1.5998600375942396e-09,-1.166150058404728,0.24413407755602845,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,ITA,defence,volatility,5.0,V2,sq_error,480,-1.329722945595554e-09,-0.8546743103524197,0.3931587323527539,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,LMT,defence,volatility,1.0,V2,sq_error,480,1.2414325124306662e-09,0.6694723094381773,0.503516800790914,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,LMT,defence,volatility,5.0,V2,sq_error,480,8.200455155171672e-10,0.44530202772307925,0.6563026756326826,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,NOC,defence,volatility,1.0,V2,sq_error,480,6.833538430213557e-09,1.7576248227338698,0.07945010236051471,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,NOC,defence,volatility,5.0,V2,sq_error,480,2.524684443095186e-09,0.9004396423048183,0.3683388093111198,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,RHM,defence,volatility,1.0,V2,sq_error,486,2.684449569006775e-08,1.020120536346394,0.30817987577131395,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,RHM,defence,volatility,5.0,V2,sq_error,486,3.15116217166977e-08,1.6824433889133001,0.0931265224803874,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,RTX,defence,volatility,1.0,V2,sq_error,480,2.1113764621369613e-09,0.857420553013035,0.3916412883379788,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,RTX,defence,volatility,5.0,V2,sq_error,480,-3.139459874847244e-09,-0.7873407820073551,0.4314718038833224,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,WHEAT,commodity,volatility,1.0,V2,sq_error,480,3.7069718879698548e-09,1.380350484021138,0.16812258039200006,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,WHEAT,commodity,volatility,5.0,V2,sq_error,480,5.824178792340726e-09,2.07285029083137,0.038720405586368495,True,,,,1.0,False
+1,H1 volatility: log/sq_error/sector,commodity,commodity,volatility,1.0,V3,sq_error,480,-9.126292906587941e-08,-2.293634101715971,0.02224365797081769,False,,,,1.0,False
+1,H1 volatility: log/sq_error/sector,commodity,commodity,volatility,5.0,V3,sq_error,480,-2.725368104500858e-08,-1.6746746002643174,0.09465080317448199,False,,,,1.0,False
+1,H1 volatility: log/sq_error/sector,defence,defence,volatility,1.0,V3,sq_error,495,-1.9835667104926556e-09,-0.7692632122523487,0.4421047154461363,False,,,,1.0,False
+1,H1 volatility: log/sq_error/sector,defence,defence,volatility,5.0,V3,sq_error,495,-1.9223181197498283e-09,-0.8549136185527235,0.39301338842738126,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,BRENT,commodity,volatility,1.0,V3,sq_error,480,-1.3608416431221735e-07,-1.8787944441005442,0.0608795912957357,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,BRENT,commodity,volatility,5.0,V3,sq_error,480,-5.181435628693736e-08,-1.5947990555247102,0.11141673969732138,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,ITA,defence,volatility,1.0,V3,sq_error,480,-1.147189344472827e-09,-1.703021964812507,0.08921265277303839,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,ITA,defence,volatility,5.0,V3,sq_error,480,-4.7824159689546023e-11,-0.12228831926196472,0.9027219702322451,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,LMT,defence,volatility,1.0,V3,sq_error,480,-3.492254569993849e-09,-1.3074968596595649,0.19167124237005523,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,LMT,defence,volatility,5.0,V3,sq_error,480,-6.620557736174989e-10,-0.5126185693996703,0.6084544603097597,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,NOC,defence,volatility,1.0,V3,sq_error,480,-2.0981798667520264e-09,-0.7582069298841623,0.4486999881332571,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,NOC,defence,volatility,5.0,V3,sq_error,480,1.3777821265941452e-09,0.732157579102809,0.4644304688653342,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,RHM,defence,volatility,1.0,V3,sq_error,486,1.4521781486738807e-09,0.124444108063762,0.9010152112790946,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,RHM,defence,volatility,5.0,V3,sq_error,486,-8.731263627555908e-09,-1.2016768211457385,0.23007520612921026,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,RTX,defence,volatility,1.0,V3,sq_error,480,-3.397791376264118e-09,-1.6196068849830596,0.10597490233412471,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,RTX,defence,volatility,5.0,V3,sq_error,480,3.0116443089655798e-09,2.2995969216998184,0.02190032224572723,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,WHEAT,commodity,volatility,1.0,V3,sq_error,480,-4.644169381954147e-08,-1.396675104451815,0.16315807357833317,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,WHEAT,commodity,volatility,5.0,V3,sq_error,480,-2.693005803079808e-09,-1.3209143885044805,0.18716060027721995,False,,,,1.0,False
+1,H1 volatility: log/sq_error/sector,commodity,commodity,volatility,1.0,V4,sq_error,480,-5.268996875614847e-08,-1.6230378525517954,0.10523921964266585,False,,,,1.0,False
+1,H1 volatility: log/sq_error/sector,commodity,commodity,volatility,5.0,V4,sq_error,480,2.5303472329502566e-09,0.1759765999056041,0.8603866971558911,True,,,,1.0,False
+1,H1 volatility: log/sq_error/sector,defence,defence,volatility,1.0,V4,sq_error,495,4.992924210779908e-09,1.534388129369721,0.1255743708292327,True,,,,1.0,False
+1,H1 volatility: log/sq_error/sector,defence,defence,volatility,5.0,V4,sq_error,495,3.319697260119759e-09,1.4374634417348902,0.15121945408488338,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,BRENT,commodity,volatility,1.0,V4,sq_error,480,-9.348459348163688e-08,-1.46117082793083,0.14462422011415887,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,BRENT,commodity,volatility,5.0,V4,sq_error,480,-5.289617013364356e-10,-0.018747149945814903,0.9850506208850174,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,ITA,defence,volatility,1.0,V4,sq_error,480,-2.9821871217429957e-09,-1.070470161273549,0.2849468255654179,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,ITA,defence,volatility,5.0,V4,sq_error,480,-1.074880521616064e-09,-0.6633392038234492,0.5074324389055359,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,LMT,defence,volatility,1.0,V4,sq_error,480,-2.7376836196772296e-09,-1.0228364795702445,0.3069014515815828,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,LMT,defence,volatility,5.0,V4,sq_error,480,2.2083425939208313e-10,0.10065062182271388,0.91986992409057,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,NOC,defence,volatility,1.0,V4,sq_error,480,2.705324849671124e-09,0.8142967049054002,0.41587962934127903,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,NOC,defence,volatility,5.0,V4,sq_error,480,4.311296814525959e-09,1.4484133849629728,0.14815573079480557,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,RHM,defence,volatility,1.0,V4,sq_error,486,2.7641095651656278e-08,1.879444922053885,0.060783079430652316,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,RHM,defence,volatility,5.0,V4,sq_error,486,9.13623063265901e-09,1.2692494047612797,0.20496086252470586,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,RTX,defence,volatility,1.0,V4,sq_error,480,1.856415932112185e-09,0.7449382479989304,0.456674388902795,True,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,RTX,defence,volatility,5.0,V4,sq_error,480,-5.646222919858357e-10,-0.17920394965605108,0.8578533382776405,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,WHEAT,commodity,volatility,1.0,V4,sq_error,480,-1.1895344030660054e-08,-1.1116683099246112,0.26683844024895587,False,,,,1.0,False
+1,H1 volatility: log/sq_error/asset,WHEAT,commodity,volatility,5.0,V4,sq_error,480,5.589656167236949e-09,1.6110135822135854,0.10783547706777236,True,,,,1.0,False
+2,H2 targeted event study (sector pooled): S tightening,defence,defence,"CAR [0,1]",,,,33,0.0025374901436960202,0.5120300645368918,0.6121458466135848,False,,,,1.0,False
+2,H2 targeted event study (sector pooled): S tightening,defence,defence,"CAR [0,5]",,,,28,0.002589973831338259,0.3570716540415248,0.7238139551972028,False,,,,1.0,False
+2,H2 targeted event study (sector pooled): S tightening,commodity,commodity,"CAR [0,1]",,,,33,-0.0014716938117435845,-0.18033392537112572,0.8580276336327955,False,,,,1.0,False
+2,H2 targeted event study (sector pooled): S tightening,commodity,commodity,"CAR [0,5]",,,,28,0.002752504996730637,0.2389270212600694,0.8129664581602152,False,,,,1.0,False
+2,H2 targeted event study (sector pooled): L tightening,defence,defence,"CAR [0,1]",,,,57,-0.0006012109854552041,-0.2207096147487002,0.8261212674779133,False,,,,1.0,False
+2,H2 targeted event study (sector pooled): L tightening,defence,defence,"CAR [0,5]",,,,46,0.002073275047233439,0.38647176702280645,0.7009687471358463,False,,,,1.0,False
+2,H2 targeted event study (sector pooled): L tightening,commodity,commodity,"CAR [0,1]",,,,66,-0.0015979089588146176,-0.35147435237483377,0.7263693118728768,False,,,,1.0,False
+2,H2 targeted event study (sector pooled): L tightening,commodity,commodity,"CAR [0,5]",,,,59,0.007878884259794418,1.0068562855037988,0.31818601814108316,False,,,,1.0,False
+2,H2 targeted event study (sector pooled): L easing,commodity,commodity,"CAR [0,1]",,,,27,0.002262337912733147,0.20196393370024418,0.8415168532694831,False,,,,1.0,False
+2,H2 targeted event study (sector pooled): L easing,commodity,commodity,"CAR [0,5]",,,,23,-0.015102422968138504,-1.098627477227355,0.28380890689814986,False,,,,1.0,False
+2,H2 targeted event study (sector pooled): L easing,defence,defence,"CAR [0,1]",,,,7,0.005897995242702477,0.7337595246818066,0.4907614410284127,False,,,,1.0,False
+2,H2 targeted event study (sector pooled): L easing,defence,defence,"CAR [0,5]",,,,7,-0.0024422013720264155,-0.22336076234644092,0.8306652154719155,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,LMT,defence,"CAR [0,1]",,,,33,0.0010537679363044374,0.17310421457776615,0.8636598292947344,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,RTX,defence,"CAR [0,1]",,,,33,0.0027054690049764293,0.5642488468912389,0.5765186366039966,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,NOC,defence,"CAR [0,1]",,,,33,0.0021103035253434385,0.484564382858168,0.6312857553442517,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,RHM,defence,"CAR [0,1]",,,,33,0.0026457283170582386,0.2498153536520924,0.8043269268653559,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,ITA,defence,"CAR [0,1]",,,,33,0.0028775146742721688,1.061226905717153,0.2965309175798929,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,LMT,defence,"CAR [0,5]",,,,28,-0.0016290424204302284,-0.20172038200849224,0.8416474507640782,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,RTX,defence,"CAR [0,5]",,,,28,0.0033846970287920003,0.4502215128303752,0.6561450432032161,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,NOC,defence,"CAR [0,5]",,,,28,0.006668724980522313,1.0416682356716154,0.3068035716842177,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,RHM,defence,"CAR [0,5]",,,,28,-0.00023932989512236852,-0.012776737392178052,0.9898998587093417,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,ITA,defence,"CAR [0,5]",,,,28,0.004405388949791273,1.1559045785429778,0.2578465347629563,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,BRENT,commodity,"CAR [0,1]",,,,33,-0.0033541245412787384,-0.42488356418689344,0.6737649918015535,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,WHEAT,commodity,"CAR [0,1]",,,,33,0.0004107369177915695,0.0373897316581024,0.9704065434047023,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,BRENT,commodity,"CAR [0,5]",,,,28,0.006520848393046651,0.5970662470867957,0.5554374649437837,False,,,,1.0,False
+2,H2 targeted event study (per asset): S tightening,WHEAT,commodity,"CAR [0,5]",,,,28,-0.0010158383995853807,-0.06741698870818592,0.9467465139681798,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,LMT,defence,"CAR [0,1]",,,,56,-0.0015410723289483728,-0.5112647555326315,0.6112121198072769,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,RTX,defence,"CAR [0,1]",,,,56,-0.0031525370178015822,-1.1282588092054486,0.2641082792858512,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,NOC,defence,"CAR [0,1]",,,,56,-0.0025469170476456787,-0.656287588355989,0.5143755673883124,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,RHM,defence,"CAR [0,1]",,,,56,0.0034059230564088944,0.538750259718354,0.5922332210681581,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,ITA,defence,"CAR [0,1]",,,,56,-0.0003563886157251176,-0.2194539449507517,0.8271088812829941,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,LMT,defence,"CAR [0,5]",,,,46,1.9754153531720697e-05,0.0030461262284779064,0.9975830107301069,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,RTX,defence,"CAR [0,5]",,,,46,0.0001267173155730132,0.023622635734484247,0.9812580584732343,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,NOC,defence,"CAR [0,5]",,,,46,0.001994853317597863,0.30576662765754453,0.7611924147979977,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,RHM,defence,"CAR [0,5]",,,,46,0.005800692136302046,0.4791920660099127,0.6341225537307285,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,ITA,defence,"CAR [0,5]",,,,46,0.0024029630134410613,0.7203563175029654,0.4750310472701047,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,BRENT,commodity,"CAR [0,1]",,,,64,-0.002620691195308004,-0.5667606892303342,0.5728905568415256,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,WHEAT,commodity,"CAR [0,1]",,,,9,0.001869668798762676,0.16058867836606783,0.8763984020964762,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,BRENT,commodity,"CAR [0,5]",,,,57,0.005465120443118422,0.6632378647425091,0.5098992907923607,False,,,,1.0,False
+2,H2 targeted event study (per asset): L tightening,WHEAT,commodity,"CAR [0,5]",,,,9,0.05104854494554255,1.0201411491593335,0.33751713963708635,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,BRENT,commodity,"CAR [0,1]",,,,25,0.003761624311149601,0.3127156837419952,0.7571978238607787,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,WHEAT,commodity,"CAR [0,1]",,,,4,-0.006500056946305446,-0.38119152830271574,0.7284553644963163,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,BRENT,commodity,"CAR [0,5]",,,,21,-0.014258475573121165,-0.95929801140285,0.34886307432431585,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,WHEAT,commodity,"CAR [0,5]",,,,4,0.0015318871338369493,0.06674556190690502,0.9509834999780772,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,LMT,defence,"CAR [0,1]",,,,7,0.009301614706221104,0.9910078147293128,0.3599488157715615,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,RTX,defence,"CAR [0,1]",,,,7,0.00824731213658204,0.7502096265423331,0.48150056176969575,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,NOC,defence,"CAR [0,1]",,,,7,0.015649829364558773,1.3535873588553213,0.22463364531052507,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,RHM,defence,"CAR [0,1]",,,,7,-0.0042633479236594074,-0.5115503222825871,0.6272406685268096,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,ITA,defence,"CAR [0,1]",,,,7,0.0005545679298098743,0.0858903018573343,0.9343480861173437,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,LMT,defence,"CAR [0,5]",,,,7,0.0064317575539728075,0.7497523351067483,0.48175636857293397,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,RTX,defence,"CAR [0,5]",,,,7,-0.00331470798875788,-0.25612939150572356,0.8064063002773777,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,NOC,defence,"CAR [0,5]",,,,7,0.012265582220997055,0.8388443108248195,0.4336983501219447,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,RHM,defence,"CAR [0,5]",,,,7,-0.027807802944209398,-1.0242781447810003,0.34521393260229694,False,,,,1.0,False
+2,H2 targeted event study (per asset): L easing,ITA,defence,"CAR [0,5]",,,,7,0.00021416429786533863,0.03567048935543244,0.972702222863554,False,,,,1.0,False
+3,B1/V1 + severe matched sanctions,BRENT,commodity,return,1.0,,squared_error,486,-4.017255417357965e-07,-0.09183025325001296,0.926870823387809,False,0.0006249981294944263,0.0006253998550361622,0.06427627904434857,1.0,False
+3,B1/V1 + severe matched sanctions,BRENT,commodity,return,5.0,,squared_error,486,3.397636916191877e-05,1.7126313591360158,0.08741952649810414,True,0.0031715785851848134,0.0031376022160228946,-1.0712762824364608,1.0,False
+3,B1/V1 + severe matched sanctions,BRENT,commodity,volatility,1.0,,qlike,486,-0.0017079000201886874,-0.1481877554595897,0.8822561836867756,False,-6.695574239526844,-6.693866339506656,,1.0,False
+3,B1/V1 + severe matched sanctions,BRENT,commodity,volatility,5.0,,qlike,486,0.01869167716057801,1.5566986915198295,0.12019430735953217,True,-6.6745788190727415,-6.693270496233319,,1.0,False
+3,B1/V1 + severe matched sanctions,ITA,defence,return,1.0,,squared_error,485,2.8859064892566356e-08,1.194435210803716,0.23289278770698704,True,0.00018402887519172677,0.00018400001612683424,-0.015681813445036885,1.0,False
+3,B1/V1 + severe matched sanctions,ITA,defence,return,5.0,,squared_error,485,2.6706420683120444e-06,0.7439110252216813,0.45729129189295886,True,0.000841828487303786,0.0008391578452354739,-0.3172430142944669,1.0,False
+3,B1/V1 + severe matched sanctions,ITA,defence,volatility,1.0,,qlike,485,0.003929488558404883,0.5827756514016549,0.5603157446734219,True,-7.688608209818855,-7.69253769837726,,1.0,False
+3,B1/V1 + severe matched sanctions,ITA,defence,volatility,5.0,,qlike,485,0.009592105800157576,1.6741754887328708,0.09474214567684519,True,-7.685635899359164,-7.695228005159322,,1.0,False
+3,B1/V1 + severe matched sanctions,LMT,defence,return,1.0,,squared_error,485,1.282792214103452e-07,1.5281228809193195,0.127135269643368,True,0.00028038278410902416,0.0002802545048876138,-0.045751461459368724,1.0,False
+3,B1/V1 + severe matched sanctions,LMT,defence,return,5.0,,squared_error,485,-5.849272651957774e-06,-0.7717402325791658,0.44064492466848426,False,0.0013807801751755972,0.0013866294478275547,0.42362084545528095,1.0,False
+3,B1/V1 + severe matched sanctions,LMT,defence,volatility,1.0,,qlike,485,-0.0355093659389135,-0.4646706860857881,0.6423762639976879,False,-7.151024994302167,-7.115515628363254,,1.0,False
+3,B1/V1 + severe matched sanctions,LMT,defence,volatility,5.0,,qlike,485,0.014185120063676044,0.9242492159479658,0.3558171320163687,True,-7.271338891929607,-7.2855240119932825,,1.0,False
+3,B1/V1 + severe matched sanctions,NOC,defence,return,1.0,,squared_error,485,-1.4135441561035318e-07,-0.9746731181616869,0.33020930681696137,False,0.00028118703931874836,0.0002813283937343587,0.05027060135944476,1.0,False
+3,B1/V1 + severe matched sanctions,NOC,defence,return,5.0,,squared_error,485,-9.807145958914174e-06,-1.7714591842928393,0.07711356924148492,False,0.0014524206232130266,0.0014622277691719414,0.6752276718034291,1.0,False
+3,B1/V1 + severe matched sanctions,NOC,defence,volatility,1.0,,qlike,485,-0.04707531491380022,-0.5917048484328514,0.5543245182508106,False,-7.181655511910796,-7.134580196996995,,1.0,False
+3,B1/V1 + severe matched sanctions,NOC,defence,volatility,5.0,,qlike,485,0.04112397880256962,2.494197935009849,0.012956743322266538,True,-7.2395603587257975,-7.280684337528367,,1.0,False
+3,B1/V1 + severe matched sanctions,RHM,defence,return,1.0,,squared_error,492,-6.402662447890312e-07,-0.8234370728798704,0.4106592546898591,False,0.0008096856400400812,0.0008103259062848703,0.0790759046631155,1.0,False
+3,B1/V1 + severe matched sanctions,RHM,defence,return,5.0,,squared_error,492,6.444040035827103e-06,1.2042564197876569,0.22907067850498491,True,0.005378697850598651,0.005372253810562824,-0.11980669327074914,1.0,False
+3,B1/V1 + severe matched sanctions,RHM,defence,volatility,1.0,,qlike,492,0.018921809916219407,2.2871654431087047,0.022610753037439865,True,-6.099652913294683,-6.1185747232109025,,1.0,False
+3,B1/V1 + severe matched sanctions,RHM,defence,volatility,5.0,,qlike,492,0.008841623491906028,2.627471284589695,0.008871311073851489,True,-6.009551607925131,-6.018393231417036,,1.0,False
+3,B1/V1 + severe matched sanctions,RTX,defence,return,1.0,,squared_error,485,4.2026472736049705e-10,0.18689340468316934,0.8518225243617565,True,0.0002650840663363603,0.00026508364607163293,-0.00015854016922587527,1.0,False
+3,B1/V1 + severe matched sanctions,RTX,defence,return,5.0,,squared_error,485,-7.061426056051056e-08,-0.6255195676272871,0.5319249365911228,False,0.001231812104069097,0.0012318827183296574,0.0057325512817456075,1.0,False
+3,B1/V1 + severe matched sanctions,RTX,defence,volatility,1.0,,qlike,485,-0.006550844347141941,-0.47346905508223364,0.6360920520733775,False,-7.216723244910597,-7.210172400563454,,1.0,False
+3,B1/V1 + severe matched sanctions,RTX,defence,volatility,5.0,,qlike,485,0.027008304290168053,2.749754467279881,0.006187190599931029,True,-7.235247155945533,-7.262255460235701,,1.0,False
+3,B1/V1 + severe matched sanctions,WHEAT,commodity,return,1.0,,squared_error,485,2.6617222967446884e-08,0.2734286439906395,0.7846403740944201,True,0.0002862764709925394,0.000286249853769572,-0.009297733367734769,1.0,False
+3,B1/V1 + severe matched sanctions,WHEAT,commodity,return,5.0,,squared_error,485,4.1441832871253015e-07,0.01178064766833762,0.9906054747662593,True,0.0013921535632090993,0.001391739144880387,-0.029768147686038367,1.0,False
+3,B1/V1 + severe matched sanctions,WHEAT,commodity,volatility,1.0,,qlike,485,0.0040006096374246005,0.6709543475819156,0.5025696710187347,True,-7.160020502373263,-7.164021112010688,,1.0,False
+3,B1/V1 + severe matched sanctions,WHEAT,commodity,volatility,5.0,,qlike,485,-0.0031711367006159075,-0.7433520012661144,0.45762926874753,False,-7.163282345230035,-7.16011120852942,,1.0,False
