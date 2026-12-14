@@ -62,6 +62,9 @@ DATA_STAGING = DATA / "staging"     # generated files awaiting human review (git
 
 BRONZE_PRICES = DATA_BRONZE / "prices" / "yahoo_adjusted_close.csv"
 BRONZE_NEWS = DATA_BRONZE / "news" / "gdelt"
+# Caldara-Iacoviello daily Geopolitical Risk index (downloaded by scripts/download_gpr.py).
+BRONZE_GPR = DATA_BRONZE / "gpr" / "data_gpr_daily_recent.xls"
+GPR_URL = "https://www.matteoiacoviello.com/gpr_files/data_gpr_daily_recent.xls"
 MANUAL_NEWS = DATA_MANUAL / "Data_news.parquet"
 EU_CALENDAR = DATA_MANUAL / "eu_events_manual.csv"
 EU_CALENDAR_CANDIDATES = DATA_STAGING / "eu_events_candidates.csv"

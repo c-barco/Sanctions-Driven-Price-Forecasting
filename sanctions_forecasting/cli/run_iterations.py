@@ -34,7 +34,12 @@ def iteration_3(data: pd.DataFrame) -> tuple[pd.DataFrame, list[xp.Experiment]]:
     return data, [xp.Experiment(3, "B1/V1 + severe matched sanctions", lambda asset: itf.SEVERE_FEATURES)]
 
 
-ITERATIONS = {3: iteration_3}
+def iteration_4(data: pd.DataFrame) -> tuple[pd.DataFrame, list[xp.Experiment]]:
+    data = itf.add_topic_surprise_features(data)
+    return data, [xp.Experiment(4, "B1/V1 + topic tone surprise", itf.topic_surprise_features)]
+
+
+ITERATIONS = {3: iteration_3, 4: iteration_4}
 
 
 def earlier_tests() -> pd.DataFrame:

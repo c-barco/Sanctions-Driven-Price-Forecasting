@@ -405,6 +405,34 @@ after seeing this pattern would bias it.
   as in the main models; days in a news-coverage gap are excluded.
 - Baselines, metric, tests and "good" as in DL-018 (28 tests).
 
+**Iteration 4 result (`results/iterations/it04_tests.csv`): not good.** 2 of 28
+tests have raw p < 0.05, both with the candidate *worse* (BRENT volatility,
+h1 p = 0.020 and h5 p = 0.012). All adjusted p = 1.0 with Holm over 326 tests.
+No return test has raw p < 0.05.
+
+### DL-020 - Iteration 5: Geopolitical Risk index (idea 4)
+
+*Written on 14 December 2026, after downloading the index and checking its
+columns, before any model was run.*
+
+- Data: Caldara-Iacoviello daily GPR (`data_gpr_daily_recent.xls`, every
+  calendar day, 1985 to 7 Dec 2026), saved unchanged to `data/bronze/gpr/`
+  by `scripts/download_gpr.py`.
+- Timing: the index for day *d* counts that day's articles, so a forecast at
+  close *t* uses only days up to *t* - 1 (calendar days; weekends feed the
+  next Monday).
+- Three features: log(1 + mean GPRD over the 7 days to *t* - 1); GPRD surprise
+  = log(1 + GPRD on *t* - 1) minus the mean of log(1 + GPRD) over the 30 days
+  before that; log(1 + mean GPRD_THREAT over the 7 days to *t* - 1).
+- Two comparisons, 28 tests each (56 in total):
+  - (a) GPR as a predictor: B1 + GPR vs B1, V1 + GPR vs V1;
+  - (b) GPR as a control: B1 + GPR + the M3 news and sanctions features vs
+    B1 + GPR, and the same with V1. This asks whether news and sanctions add
+    anything once general geopolitical risk is known.
+- Metric, tests and "good" as in DL-018. GPR is not news or sanctions data, so
+  a "good" result in (a) would show predictability but would not answer the
+  project's question by itself; (b) does.
+
 ## Constraints and decisions still to make
 
 - **Interpret small samples cautiously.** Clustered events and test samples

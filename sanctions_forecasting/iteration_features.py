@@ -66,3 +66,39 @@ def add_severe_sanction_features(data: pd.DataFrame, events: pd.DataFrame) -> pd
         frame["known_sev3_matched_days_since"] = since.shift(1).fillna(DAYS_SINCE_CAP).to_numpy()
         out.append(frame)
     return pd.concat(out).sort_values(["asset", "date"]).reset_index(drop=True)
+
+
+# --------------------------------------------------------------------------
+# Iteration 4: topic-filtered GDELT tone surprise (DL-019)
+# --------------------------------------------------------------------------
+SURPRISE_WINDOWS = (5, 20)
+
+
+def topic_surprise_name(topic: str, window: int) -> str:
+    return f"known_topic_{topic}_tone_surprise_{window}"
+
+
+def topic_surprise_features(asset: str) -> tuple[str, ...]:
+    """The asset's configured news topics, two surprise windows each."""
+    return tuple(topic_surprise_name(topic, window)
+                 for topic in config.NEWS_ASSET_TOPICS.get(asset, ()) for window in SURPRISE_WINDOWS)
+
+
+def add_topic_surprise_features(data: pd.DataFrame) -> pd.DataFrame:
+    """Tone on day t minus its mean over the previous 5 / 20 sessions, per asset and topic.
+
+    ``known_news_{topic}_tone`` on row t is news published before close t, so
+    the surprise is known at the origin; the baseline excludes day t itself.
+    """
+    out = data.sort_values(["asset", "date"]).copy()
+    topics = sorted({topic for topics in config.NEWS_ASSET_TOPICS.values() for topic in topics})
+    for topic in topics:
+        column = f"known_news_{topic}_tone"
+        if column not in out:
+            raise ValueError(f"Panel has no {column}; rebuild the gold news features.")
+        tone = pd.to_numeric(out[column], errors="coerce")
+        grouped = tone.groupby(out["asset"], sort=False)
+        for window in SURPRISE_WINDOWS:
+            baseline = grouped.transform(lambda s, w=window: s.shift(1).rolling(w, min_periods=w).mean())
+            out[topic_surprise_name(topic, window)] = tone - baseline
+    return out.reset_index(drop=True)

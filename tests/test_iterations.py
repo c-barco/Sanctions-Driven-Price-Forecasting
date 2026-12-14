@@ -87,3 +87,25 @@ def test_severe_features_match_assets_and_start_the_session_after_release():
     assert lmt[lmt > 0].index.tolist() == [pd.Timestamp("2024-01-11")]
     since = out.loc["LMT", "known_sev3_matched_days_since"]
     assert since.loc["2024-01-11"] == 0 and since.loc["2024-01-12"] == 1 and since.loc["2024-01-10"] == 60
+
+
+def test_topic_surprise_uses_only_earlier_days_in_its_baseline():
+    from sanctions_forecasting import config
+    dates = pd.bdate_range("2024-01-01", periods=40)
+    rng = np.random.default_rng(1)
+    data = pd.DataFrame({"date": dates, "asset": "BRENT"})
+    for topic in {t for ts in config.NEWS_ASSET_TOPICS.values() for t in ts}:
+        data[f"known_news_{topic}_tone"] = rng.normal(size=40)
+    out = itf.add_topic_surprise_features(data)
+    tone = data["known_news_energy_tone"]
+    t = 30
+    assert np.isclose(out.loc[t, "known_topic_energy_tone_surprise_5"], tone[t] - tone[t - 5:t].mean())
+    assert np.isclose(out.loc[t, "known_topic_energy_tone_surprise_20"], tone[t] - tone[t - 20:t].mean())
+    assert out["known_topic_energy_tone_surprise_20"].iloc[:20].isna().all()
+    # A later tone change leaves earlier surprises untouched.
+    changed = data.copy(); changed.loc[t + 1:, "known_news_energy_tone"] += 10
+    again = itf.add_topic_surprise_features(changed)
+    assert np.allclose(out.loc[:t, "known_topic_energy_tone_surprise_5"], again.loc[:t, "known_topic_energy_tone_surprise_5"], equal_nan=True)
+    assert itf.topic_surprise_features("BRENT") == (
+        "known_topic_energy_tone_surprise_5", "known_topic_energy_tone_surprise_20",
+        "known_topic_sanctions_tone_surprise_5", "known_topic_sanctions_tone_surprise_20")
