@@ -445,6 +445,30 @@ the idea in two specifications, and nothing in the results points to a gain
 that a different volatility model would reveal. The hold-out was not used.
 Summary: `reports/ITERATIONS.md`.
 
+### DL-021 - Iteration 6: medium-term price trend (requested after the cycle)
+
+*Written on 14 December 2026, before iteration 6 was run.* The price-only
+baselines see only the last five daily returns plus the training-window mean,
+while the assets trended strongly over the sample (RHM +705%, RTX +110%,
+WHEAT -35%). If medium-term trend predicts returns or volatility, the
+baselines are too weak, and gains credited to news or sanctions (or losses)
+could really be trend.
+
+- Added trend features, from each asset's adjusted close in
+  `data/silver/prices/prices_clean.csv` (history from April 2021, so the
+  windows are full from the first panel date), all known at close *t*:
+  log(P_t / P_t-20), log(P_t / P_t-60), log(P_t / P_t-120) and
+  log(P_t / mean of the last 50 closes).
+- Two comparisons, both targets (returns: B1 baseline, squared error;
+  volatility: log-HAR V1, QLIKE), h = 1 and 5, 28 tests each (56 in total):
+  - (a) trend as a predictor: B1 + trend vs B1, V1 + trend vs V1;
+  - (b) trend as a control: B1 + trend + the M3 news and sanctions features vs
+    B1 + trend, and the same with V1.
+- Folds, tests, leakage check and "good" as in DL-018; Holm over all tests of
+  iterations 1 to 6. Trend is not news or sanctions data: a good (a) would
+  mean the baselines should include trend; only (b) answers the project's
+  question.
+
 ## Constraints and decisions still to make
 
 - **Interpret small samples cautiously.** Clustered events and test samples
