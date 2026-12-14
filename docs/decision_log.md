@@ -602,6 +602,365 @@ Common rules:
 - Direction: more exceedances on event days. Few event days fall in this
   window, so power is low.
 
+**DL-023 result (`results/reactions/reaction_tests.csv`): 1 of 22 tests works.**
+
+- **News (2): the only one that works, and it is the manipulation check.**
+  - On release day and the next, the share of GDELT articles on the
+    sanctions topic rises by 3.0 percentage points (95% CI 1.7 to 4.3)
+    against a normal level of 9.6%.
+  - Holm p = 0.001 within DL-023, and 0.021 in the cumulative family of 460.
+  - It is positive after 26 of 30 severity-3 releases and in every year.
+  - By [0,5] it has faded (+0.5 pp, p = 0.23).
+  - Energy news after BRENT-linked tightening: +1.3 pp (raw p = 0.011,
+    Holm 0.23).
+  - Defence news and sanctions tone do not move.
+- **Volatility (1): nothing.**
+  - 8 of 10 estimates are positive, but none survives Holm. The smallest
+    raw p is 0.046, for severity-3 commodities [0,1] (ALV +0.50).
+  - That cell comes from the invasion period. Excluding 24 February to
+    31 March 2022, it is +0.12 (p = 0.47); in 2022 alone it is +1.04.
+  - A descriptive placebo, added after the results, fits ALV on 150 random
+    sessions per asset (`results/reactions/volatility_placebo.csv`).
+    - Commodities: about 0.
+    - Defence: +0.12 ([0,1]) and +0.15 ([0,5]). Out-of-sample market-model
+      residuals are wider than in-sample, so the pre-registered zero line
+      is slightly favourable to finding an effect in defence.
+    - The defence estimates (+0.11 to +0.32) are within noise of that
+      placebo.
+- **Tails (3): nothing.** Exceedance rates are 4.9% to 8.8% on release days,
+  against 4.8% to 7.1% on other days. All p are above 0.17.
+- **Conclusion.** Sanctions releases are visible in the news on the day they
+  are published, but there is no robust reaction in volatility, news tone or
+  large price moves of the seven assets.
+
+### DL-024 - Reaction of Russia-exposed instruments to sanctions releases
+
+*Written on 14 December 2026, after the prices were downloaded and checked for
+data quality, before any return, CAR or volatility around a release was
+computed.* DL-017 and DL-023 found no robust price reaction in the seven
+original instruments. This is a **new question on new instruments**: does the
+sanctions -> price link appear where exposure to Russia is direct? The
+original universe and its results are unchanged.
+
+**Instruments.** Chosen by economic channel only, before any reaction was
+seen. Source: Yahoo adjusted closes in `data/bronze/prices/extension/`.
+
+| Channel | Instruments | Linked sector tag | Benchmark |
+|---|---|---|---|
+| Tankers | FRO, STNG, TNK, DHT, INSW | energy | SPY |
+| European gas | TTF=F, OMV.VI, EQNR | energy | constant mean (TTF); ^STOXX50E (OMV); SPY (EQNR) |
+| Banks with Russian operations | RBI.VI, UCG.MI, OTP.BD | finance | ^STOXX50E |
+| Metals | ALI=F, PA=F, AA, CENX | metals | constant mean (futures); SPY (AA, CENX) |
+| Fertiliser | NTR, MOS, CF, YAR.OL | grain | SPY; ^STOXX50E (YAR) |
+
+RUB=X is dropped before testing: Yahoo's series has one-day 15x spikes that
+reverse, and the rouble has been an administered rate since 2022.
+
+**Events.**
+
+- The relevant releases with reviewed sector tags (DL-022), aligned to each
+  instrument's own sessions (`events.align_events`).
+- **L** = tightening releases whose `sector_tags` contain the channel's tag:
+  energy 80, finance 93, metals 13, grain 9.
+- **S** = the 39 severity-3 tightening releases, applied to every channel.
+- Events whose [0,5] window reaches the hold-out start (2026-08-03) are
+  dropped.
+
+**Outcomes.**
+
+- (a) CAR from the event-study normal-return model (estimation sessions
+  [-120,-20]).
+- (b) abnormal log-variance (ALV) as in DL-023.
+- Windows [0,1] and [0,5].
+
+**Tests.**
+
+- 5 channels x 2 subsets (S, L) x 2 outcomes x 2 windows = **40 tests**.
+- Each test is pooled by channel: mean over the channel's instruments per
+  event day, then a t-test over clusters of overlapping windows.
+- Holm over the 40 tests. As a secondary view, they are also added to the
+  cumulative family (460 + 40 = 500).
+
+**"Works".**
+
+- CAR: Holm p < 0.05, either sign. Channels mix winners and losers, so no
+  direction is imposed.
+- ALV: Holm p < 0.05 with ALV > 0.
+- Per-instrument results and the DL-023 random-day placebo for ALV are
+  descriptive only.
+- Metals (13) and grain (9) have few linked releases, so those tests have
+  low power.
+
+**DL-024 result (`results/extension/extension_tests.csv`): 0 of 40 tests work.**
+
+- Only 1 of 40 tests has raw p < 0.05: metals, linked, ALV [0,1], +0.58,
+  p = 0.048, from 12 releases. About 2 such tests are expected by chance.
+  Its Holm p is 1.0.
+- CAR 95% CIs have a median half-width of 1.6 pp, so pooled reactions larger
+  than about 2% per release are ruled out for every channel except the small
+  metals and grain cells.
+- Every ALV estimate is within noise of the random-day placebo.
+- The method does detect large shocks. In the invasion week (22 February to
+  2 March 2022):
+  - RBI: CAR -10% to -23%, ALV +3 to +4;
+  - OTP: -32% on 28 February;
+  - TTF: up to +61%.
+  Those days are a handful of clusters among about 30 to 80 per test. The
+  later releases show no reaction.
+- Reading (not tested): official release dates are largely anticipated (EU
+  packages and the price cap were negotiated in public for weeks), so prices
+  move with the war and the news of negotiations rather than on the release
+  day.
+
+### DL-025 - Can news predict sanctions releases?
+
+*Written on 14 December 2026, before any news before a release was looked at.*
+Only the release counts were looked at: 372 releases on 318 dates; 6 on a
+Saturday or Sunday; 20 on or after the hold-out start. The question is
+whether GDELT news on the days before a release predicts it. If it does,
+releases are anticipated, which would explain why prices do not react on
+the release day (DL-017, DL-023, DL-024).
+
+**Rows and labels.**
+
+- One row per weekday t, from 2022-04-01 (30 days of news history are
+  needed) to the hold-out start.
+- A row is kept only if its whole label window ends before 2026-08-03.
+  Nothing in the hold-out is used.
+- **Target A:** at least one release (OFAC or EU, any of the 372) dated t.
+- **Target B:** at least one release dated t, t+1 or t+2.
+- **Descriptive target:** a severity-3 tightening release in t..t+2.
+- The 6 weekend releases are not labels.
+- Clarification, written before running: "t+1, t+2" means the next two weekdays (a Friday's window is
+  Friday, Monday and Tuesday). The news and history windows (t-1..t-30, t-1..t-20) count calendar days.
+
+**Features.**
+
+- *News*, all from calendar days up to t-1:
+  - topic shares (count / all articles): sanctions, energy, defence,
+    conflict, military, armed conflict, oil;
+  - tone: all articles, sanctions, energy, defence;
+  - log article count;
+  - the EU-source sanctions share and log count.
+- Each news variable enters four ways:
+  - the value on day t-1;
+  - its mean over t-1..t-3;
+  - its mean over t-1..t-7;
+  - surprise = the t-1..t-3 mean minus the t-8..t-30 mean.
+- Rows with a masked news day in the window are dropped.
+- *Calendar*: weekday dummies.
+- *History*: log(1 + days since the last release), and the number of
+  releases in t-1..t-5 and in t-1..t-20. Past releases are public at t.
+
+**Models.** Hyperparameters are fixed; there is no tuning.
+
+| Name | Features | Model |
+|---|---|---|
+| R0 base rate | none | training prevalence |
+| R1 weekday | calendar | logistic regression |
+| R2 history | calendar + history | logistic regression |
+| R3 news logistic | calendar + history + news | logistic regression (standardised, L2, C = 1) |
+| R4 news boosting | calendar + history + news | HistGradientBoosting (depth 3, learning rate 0.05, 200 iterations) |
+
+**Validation.**
+
+- Walk-forward over the weekday rows, as in the main evaluation (504
+  initial dates, 21-date blocks, 5-date embargo).
+- Predictions are pooled over all test blocks.
+
+**Metrics.**
+
+- Primary: precision-recall AUC (average precision).
+- Also reported: ROC AUC and Brier score.
+
+**Tests.**
+
+- Primary: R3 vs R2 and R4 vs R2, for targets A and B. That is 4 tests;
+  they isolate what news adds beyond the release calendar.
+- Method: a paired moving-block bootstrap of the difference in average
+  precision over test days (blocks of 10 days, 2,000 replications,
+  two-sided p). Holm over the 4 tests.
+- **"Works"** = Holm p < 0.05 with higher average precision.
+- R0 and R1 are reported as the naive baselines; their comparisons are
+  descriptive.
+
+**Signal lead (descriptive).**
+
+- R3 for target A is refitted with every news feature shifted k days
+  earlier (news up to t-k), for k = 1 to 10. Average precision is reported
+  for each k.
+- The mean sanctions-topic share from day -10 to day +3 around releases is
+  also shown, relative to days -30 to -11.
+
+**DL-025 result (`results/release_prediction/`): 0 of 4 tests work.**
+
+- 1,095 weekday rows; 476 out-of-sample test days, 2024-03-14 to 2026-07-29.
+- **Target A** (release on day t, 25% of days): average precision 0.28
+  for history, logistic + news and boosting + news alike. News adds +0.006
+  and +0.003 (Holm p = 1.0). ROC AUC is 0.50 to 0.53 for every model.
+- **Target B** (release within t to t+2, 57% of days): history reaches
+  average precision 0.68.
+  - Logistic + news is *worse* (0.58, -0.105, Holm p = 0.004): about 50
+    news features overfit.
+  - Boosting + news: 0.65 (Holm p = 0.98).
+- **Major releases within t to t+2** (31 test days, descriptive): history
+  0.10, news models 0.07, base rate 0.065.
+- **Lead curve:** news never beats history at any lead from 1 to 10 days.
+- **News profile around releases:**
+  - All releases: the sanctions share is flat or slightly below baseline
+    before release, then +0.6 pp on day 0 and day +1.
+  - Major releases (post hoc, 30 releases, standard errors ignore overlap):
+    +0.9 to +1.8 pp from day -6 to day -1, then +3.6 pp on day 0.
+  - So there is a small build-up before big packages, too weak and too
+    rare for a model to use.
+- **Conclusion:** GDELT topic features do not predict when sanctions are
+  released. Coverage reacts on the day of release. The anticipation
+  explanation for the price null is therefore at most weakly supported by
+  these data; article text or announcement dates would be needed to test it
+  properly.
+
+### DL-026 - What makes a sanction newsworthy?
+
+*Written on 14 December 2026, before the news response of any individual
+release was computed.* DL-023 found that sanctions-topic coverage rises on
+the release day. This analysis asks which releases get more coverage.
+
+**Unit and sample.**
+
+- One row per release date. The 372 releases fall on 318 dates; releases on
+  the same date are combined.
+- A date is kept if it has at least 15 observed baseline days and both
+  window days observed, and if day +1 is before the hold-out start
+  (2026-08-03).
+
+**Target.**
+
+- Abnormal sanctions-topic share, in percentage points: the mean share over
+  days 0 and +1, minus the mean over days -30 to -6. This is the DL-023
+  definition; masked news days are dropped.
+
+**Features.**
+
+- Highest severity that day (1 to 3).
+- Issuer: any OFAC, any EU.
+- Direction: any tightening, any easing, any mixed.
+- Sector tags: one dummy each for finance, energy, defence, technology,
+  human rights, trade, media, cyber, territorial integrity, transport,
+  grain and metals.
+- log(1 + number of entities designated).
+- Number of releases that day.
+- Weekday: Monday to Friday dummies; Saturday and Sunday together.
+- Number of releases in the previous 7 days and in the previous 30 days.
+- Days since 24 February 2022, so that fading attention can show up.
+
+**Models.** Hyperparameters are fixed; there is no tuning.
+
+- Mean baseline: the training-set mean.
+- OLS on all the features.
+- HistGradientBoosting regressor (depth 2, learning rate 0.05, 300
+  iterations, minimum 10 rows per leaf).
+
+**Validation.**
+
+- Time-ordered: the first 40% of dates form the initial training set, and
+  the remaining dates are split into 6 consecutive test blocks. The model
+  is refitted on all earlier dates before each block.
+- Metrics: out-of-sample R^2 against the training mean, and MAE.
+
+**Primary tests (3, Holm).**
+
+1. Boosting beats the mean baseline out of sample. Test: paired
+   moving-block bootstrap of the squared-error difference (blocks of 5
+   dates, 2,000 replications, two-sided).
+2. Severity raises coverage. Test: OLS on the full sample, severity
+   coefficient > 0, with HAC standard errors (Newey-West, 5 lags, dates in
+   order).
+3. Attention fades. Test: the same OLS, coefficient on days since the
+   invasion < 0.
+
+"Works" = Holm p < 0.05 in the stated direction.
+
+**Descriptive.** Without a test:
+
+- SHAP values of the boosting model fitted on the whole sample: mean
+  absolute value per feature, and dependence plots;
+- OLS coefficients for issuer, sector and earlier releases;
+- OLS out-of-sample R^2.
+
+**DL-026 result (`results/newsworthiness/`): 1 of 3 tests works.**
+
+- 276 release dates, 2022-03-24 to 2026-07-27. The outcome has mean
+  +0.59 pp and standard deviation 2.9 pp.
+- **Severity works.** +1.2 pp per level (95% CI 0.5 to 1.9; Holm
+  p = 0.002). Mean extra coverage is -0.1 pp at severity 1 (188 dates),
+  +1.3 pp at severity 2 (55) and +3.2 pp at severity 3 (33).
+- **Forecasting single releases does not work.** Out-of-sample R^2 against
+  the mean, over 166 test dates from 2023-12 to 2026-07: boosting -0.04,
+  OLS -0.13. The MSE gain is not significant (p = 0.71). The effects explain
+  the average but are small against noise of about 3 pp.
+- **Fading attention is not supported.** The trend is +0.26 pp per year,
+  the wrong sign (Holm p = 0.15). 2022 has the lowest values (-0.3 pp).
+- **Descriptive:**
+  - More releases in the previous 30 days go with less extra coverage per
+    release: +1.2 pp with 0-2 releases, -0.1 pp with 9 or more (OLS
+    -0.21 pp per release, raw p = 0.012). That fits saturation rather than
+    fading: when sanctions dominate the news (2022), one more release
+    stands out less.
+  - SHAP ranks time, severity, tightening and the number designated
+    highest. Releases with more than about 20 designations add +0.6 pp.
+  - Issuer, sector and weekday have no clear effect.
+
+### DL-027 - Newsworthiness by topic: energy, defence and tone
+
+*Written on 14 December 2026, before any of these outcomes was computed
+release by release.* This extends DL-026 to other news outcomes. The
+sample, features, models, validation and HAC OLS are unchanged.
+
+**Outcomes.** All are measured over days 0 and +1, against days -30 to -6:
+
+- abnormal energy-topic share (pp);
+- abnormal defence-topic share (pp);
+- abnormal sanctions-topic tone (GDELT tone points).
+
+**Primary tests (6, Holm).**
+
+1. Energy share: OLS coefficient on the energy sector tag > 0.
+2. Defence share: OLS coefficient on the defence sector tag > 0.
+3. Sanctions tone: OLS coefficient on severity < 0 (more severe, more
+   negative).
+4. to 6. For each of the three outcomes, boosting beats the mean baseline
+   out of sample. Test: paired block bootstrap of the MSE difference.
+
+"Works" = Holm p < 0.05 in the stated direction.
+
+**Descriptive.** SHAP importance for each outcome, and all OLS
+coefficients.
+
+**DL-027 result (`results/newsworthiness/topics/`): 0 of 6 tests work.**
+
+- **Matched effects:**
+  - Energy tag -> energy share: +0.33 pp (p = 0.54).
+  - Defence tag -> defence share: -0.84 pp (p = 0.10).
+  - Severity -> sanctions tone: +0.13, the wrong sign; tone is *less*
+    negative after severe releases (raw p = 0.048, Holm 0.14).
+- **Forecasting fails badly for every outcome.** Out-of-sample R^2 against
+  the mean:
+  - energy: boosting -1.37, OLS -0.29;
+  - defence: boosting -0.32, OLS -0.13;
+  - tone: boosting -0.16, OLS -0.17.
+  The forecast tests are "significant" only because boosting is worse than
+  the mean (Holm p 0.00 to 0.02). SHAP shows every boosting model relying
+  most on time since the invasion. It learns past regime levels that do not
+  carry forward: a time feature in a tree model extrapolates badly.
+- **Descriptive** (6 OLS coefficients with raw p < 0.05 out of about 85;
+  about 4 are expected by chance):
+  - severity raises energy coverage, +1.3 pp per level (p = 0.021);
+  - the other five, such as energy-tagged releases having less defence
+    coverage, are not interpreted.
+- **Conclusion:** beyond the sanctions topic, neither the amount of topic
+  coverage nor its tone can be explained by the release's sector, or
+  forecast. Severity is the one attribute that moves news.
+
 ## Constraints and decisions still to make
 
 - **Interpret small samples cautiously.** Clustered events and test samples

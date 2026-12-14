@@ -167,6 +167,32 @@ defensa y la volatilidad a 5 sesiones de RTX, RHM y NOC (iteración 3). Solo se
 podría confirmar con datos nuevos, por ejemplo el *hold-out* de 63 días, que no
 se ha tocado y que se usaría una sola vez y solo si lo pides.
 
+## Análisis de reacción (DL-023, después del ciclo)
+
+Esta pregunta es distinta a las de las iteraciones. No pregunta si las
+sanciones ayudan a *pronosticar*. Pregunta si algo *reacciona* el día de la
+publicación y los días siguientes. Se usan las etiquetas de sector revisadas
+(DL-022) y no se toca el *hold-out*. Son 22 pruebas pre-registradas, con
+Holm entre ellas.
+
+| Análisis | Hipótesis | Medida | Resultado principal | p ajustado mínimo | Veredicto |
+|---|---|---|---|---|---|
+| 1. Volatilidad anómala | Sube la varianza tras sanciones severas o vinculadas | log-varianza del residuo frente a un HAR estimado antes del evento | 8 de 10 estimaciones positivas. La mayor (+0,50, commodities severas [0,1]) viene de feb–mar 2022 | 0,93 | No funciona |
+| 2. Reacción en noticias | Sube la cobertura del tema; cae el tono | proporción del tema en GDELT y tono, frente a los días −30…−6 | Noticias sobre sanciones: +3,0 pp sobre un nivel normal de 9,6 % en [0,1] | **0,001** | Funciona (es un control de que los datos ven las sanciones) |
+| 3. Movimientos extremos | Más días fuera de la banda del 95 % del HAR | tasa de excedencias, días de evento frente al resto | 4,9 %–8,8 % frente a 4,8 %–7,1 %, sin diferencia | 1,0 | No funciona |
+
+En la familia acumulada de 460 pruebas (438 + 22), solo la prueba de noticias
+sobre sanciones sigue siendo significativa (p = 0,021).
+
+Un placebo en fechas al azar (descriptivo, hecho después) muestra que en
+defensa la medida de volatilidad ya sale en +0,12/+0,15 sin evento. Las
+estimaciones de defensa (+0,11 a +0,32) son compatibles con ese nivel.
+
+En resumen, las sanciones se ven en las noticias el mismo día, pero no
+mueven de forma detectable la volatilidad, el tono ni los movimientos
+extremos de estos siete activos. Gráfica:
+`reports/figures/current/07_reactions.png`.
+
 ## Reproducir
 
 ```bash
@@ -176,6 +202,7 @@ python scripts/run_iterations.py --iteration 3
 python scripts/run_iterations.py --iteration 4
 python scripts/run_iterations.py --iteration 5
 python scripts/run_iterations.py --iteration 6
+python scripts/run_reactions.py               # análisis de reacción (DL-023)
 ```
 
 Cada iteración tarda unos 2–4 minutos. Las pruebas de cada iteración están en

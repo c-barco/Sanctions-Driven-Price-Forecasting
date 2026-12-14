@@ -1,0 +1,5 @@
+asset,horizon,n,qlike_gain_vs_constant,p_value,corr_forecast_actual
+BRENT,1,480,0.327002,0.000641,0.402009
+BRENT,5,480,0.309596,0.00222,0.599835
+WHEAT,1,480,0.202835,0.0,0.111989
+WHEAT,5,480,0.196098,0.0,0.184484
