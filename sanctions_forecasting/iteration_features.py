@@ -102,3 +102,32 @@ def add_topic_surprise_features(data: pd.DataFrame) -> pd.DataFrame:
             baseline = grouped.transform(lambda s, w=window: s.shift(1).rolling(w, min_periods=w).mean())
             out[topic_surprise_name(topic, window)] = tone - baseline
     return out.reset_index(drop=True)
+
+
+# --------------------------------------------------------------------------
+# Iteration 5: Geopolitical Risk index (DL-020)
+# --------------------------------------------------------------------------
+GPR_FEATURES = ("known_gpr_log7", "known_gpr_surprise30", "known_gpr_threat_log7")
+
+
+def gpr_daily_features(gpr: pd.DataFrame) -> pd.DataFrame:
+    """Calendar-daily GPR features dated by the *last* day of index data they use."""
+    daily = gpr[["GPRD", "GPRD_THREAT"]].astype(float).asfreq("D")
+    log_level = np.log1p(daily["GPRD"])
+    out = pd.DataFrame(index=daily.index)
+    out["known_gpr_log7"] = np.log1p(daily["GPRD"].rolling(7, min_periods=7).mean())
+    out["known_gpr_surprise30"] = log_level - log_level.shift(1).rolling(30, min_periods=30).mean()
+    out["known_gpr_threat_log7"] = np.log1p(daily["GPRD_THREAT"].rolling(7, min_periods=7).mean())
+    return out
+
+
+def add_gpr_features(data: pd.DataFrame, gpr: pd.DataFrame) -> pd.DataFrame:
+    """Attach, to each row dated t, the GPR features computed through calendar day t - 1."""
+    features = gpr_daily_features(gpr)
+    features.index = features.index + pd.Timedelta(days=1)  # data through d is usable on d + 1
+    out = data.sort_values("date").copy()
+    joined = pd.merge_asof(out[["date"]].reset_index(), features.reset_index(names="usable_from"),
+                           left_on="date", right_on="usable_from", direction="backward")
+    for column in GPR_FEATURES:
+        out[column] = joined.set_index("index")[column].reindex(out.index)
+    return out.sort_values(["asset", "date"]).reset_index(drop=True)

@@ -109,3 +109,23 @@ def test_topic_surprise_uses_only_earlier_days_in_its_baseline():
     assert itf.topic_surprise_features("BRENT") == (
         "known_topic_energy_tone_surprise_5", "known_topic_energy_tone_surprise_20",
         "known_topic_sanctions_tone_surprise_5", "known_topic_sanctions_tone_surprise_20")
+
+
+def test_gpr_features_use_only_index_days_before_the_origin():
+    days = pd.date_range("2023-12-01", "2024-02-29", freq="D")
+    rng = np.random.default_rng(3)
+    gpr = pd.DataFrame({"GPRD": rng.uniform(50, 150, len(days)), "GPRD_THREAT": rng.uniform(50, 150, len(days))},
+                       index=days)
+    data = pd.DataFrame({"date": pd.bdate_range("2024-01-15", "2024-02-15"), "asset": "LMT"})
+    out = itf.add_gpr_features(data, gpr).set_index("date")
+    monday = pd.Timestamp("2024-01-22")
+    # Monday uses index days through Sunday 21 January.
+    expected = np.log1p(gpr.loc["2024-01-15":"2024-01-21", "GPRD"].mean())
+    assert np.isclose(out.loc[monday, "known_gpr_log7"], expected)
+    log_level = np.log1p(gpr["GPRD"])
+    surprise = log_level.loc["2024-01-21"] - log_level.loc["2023-12-22":"2024-01-20"].mean()
+    assert np.isclose(out.loc[monday, "known_gpr_surprise30"], surprise)
+    # Changing the index on the origin day itself leaves the features unchanged.
+    changed = gpr.copy(); changed.loc[monday:, "GPRD"] *= 5
+    again = itf.add_gpr_features(data, changed).set_index("date")
+    assert np.isclose(again.loc[monday, "known_gpr_log7"], expected)

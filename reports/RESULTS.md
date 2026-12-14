@@ -113,6 +113,14 @@ pre-registered sector-pooled tests are significant after Holm (smallest raw
 p = 0.28), and no per-asset cell has a raw p < 0.05. Chart:
 `reports/figures/current/06_targeted_event_study.png`.
 
+## Iterative evaluation (DL-018 to DL-020)
+
+Three further pre-registered iterations (severe sanctions matched to the
+affected asset, topic-filtered GDELT tone surprise, and the Caldara-Iacoviello
+Geopolitical Risk index as predictor and as control) are reported in
+`reports/ITERATIONS.md`. None is good: with Holm over all 382 tests of the
+five iterations, the smallest adjusted p is 0.28.
+
 ## Conclusion
 
 Neither GDELT news nor sanctions variables improve out-of-sample forecasts of

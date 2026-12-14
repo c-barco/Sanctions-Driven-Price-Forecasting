@@ -433,6 +433,18 @@ columns, before any model was run.*
   a "good" result in (a) would show predictability but would not answer the
   project's question by itself; (b) does.
 
+**Iteration 5 result (`results/iterations/it05_tests.csv`): not good.** 6 of 56
+tests have raw p < 0.05: 4 with the candidate worse, 2 better (comparison b:
+RTX return h5, WHEAT volatility h5). All adjusted p = 1.0 with Holm over 382
+tests.
+
+**End of the cycle.** The four ideas are exhausted after five iterations, and
+none is good; the smallest cumulative Holm p over all 382 tests is 0.28.
+GARCH-X (the alternative named in idea 1) was not run: HAR already covered
+the idea in two specifications, and nothing in the results points to a gain
+that a different volatility model would reveal. The hold-out was not used.
+Summary: `reports/ITERATIONS.md`.
+
 ## Constraints and decisions still to make
 
 - **Interpret small samples cautiously.** Clustered events and test samples

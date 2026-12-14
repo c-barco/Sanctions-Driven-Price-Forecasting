@@ -39,7 +39,18 @@ def iteration_4(data: pd.DataFrame) -> tuple[pd.DataFrame, list[xp.Experiment]]:
     return data, [xp.Experiment(4, "B1/V1 + topic tone surprise", itf.topic_surprise_features)]
 
 
-ITERATIONS = {3: iteration_3, 4: iteration_4}
+def iteration_5(data: pd.DataFrame) -> tuple[pd.DataFrame, list[xp.Experiment]]:
+    from sanctions_forecasting import gpr
+    data = itf.add_gpr_features(data, gpr.load_gpr())
+    news_and_sanctions = tuple(ev.GDELT_MODEL_FEATURES) + tuple(ev.SANCTION_MODEL_FEATURES)
+    return data, [
+        xp.Experiment(5, "(a) B1/V1 + GPR", lambda asset: itf.GPR_FEATURES),
+        xp.Experiment(5, "(b) B1/V1 + GPR + news and sanctions vs B1/V1 + GPR",
+                      lambda asset: news_and_sanctions, controls=lambda asset: itf.GPR_FEATURES),
+    ]
+
+
+ITERATIONS = {3: iteration_3, 4: iteration_4, 5: iteration_5}
 
 
 def earlier_tests() -> pd.DataFrame:
