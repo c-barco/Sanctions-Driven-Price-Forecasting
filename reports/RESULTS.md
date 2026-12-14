@@ -38,3 +38,11 @@ Install dependencies from the repository root, then run the command above for
 the cached diagnostic. Use `--refresh-news` after replacing the Parquet or
 adding raw GDELT CSV exports. A normal run deliberately stops if a configured
 price series is incomplete or news is unavailable.
+
+## Pending: war-news separation (DL-016)
+
+The evaluator now runs each sanctions comparison with and without war news
+held fixed (W1, M5-M9). The snapshot above predates this change and PR 1
+(it has no M4 rows). Re-run `run_pipeline.py --use-saved-events` and
+`run_evaluation.py`, then summarise `results/separation.csv` here. The key case
+is ITA at 5 days, where M2 beat B1 (Clark-West, Holm p = 0.029) in the old run.

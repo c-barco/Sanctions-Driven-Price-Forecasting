@@ -72,6 +72,7 @@ def main(argv: list[str] | None = None) -> int:
         random_state=args.seed,
     )
     significance.to_csv(output / "significance.csv", index=False)
+    evaluate.separation_summary(significance).to_csv(output / "separation.csv", index=False)
 
     if args.prices.exists() and args.events.exists() and args.aligned_events.exists():
         prices = pd.read_csv(args.prices)
@@ -92,6 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         log.warning("Unavailable models: %s", "; ".join(sorted(set(unavailable["model"]))))
     log.info("Wrote %s", output / "metrics.csv")
     log.info("Wrote %s", output / "significance.csv")
+    log.info("Wrote %s (sanctions gain without vs with war news)", output / "separation.csv")
     log.info("Wrote %s", output / "event_study.csv")
     log.info("Wrote %s", output / "leakage_checks.csv")
     log.info("Wrote %s", output / "regime_metrics.csv")

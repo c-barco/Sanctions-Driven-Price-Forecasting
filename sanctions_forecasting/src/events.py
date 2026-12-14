@@ -271,6 +271,54 @@ def _eu_attributes(row) -> dict:
             "measure_types": ";".join(measures), "severity": severity}
 
 
+# OFAC Russia actions bunched around the invasion anniversary are announced in
+# advance by the G7 and widely trailed in the press.
+ANNIVERSARY_WINDOW = ((2, 22), (2, 26))
+FIRST_ANNIVERSARY_YEAR = 2023
+COORDINATION_DAYS = 1
+
+
+def label_anticipated(df: pd.DataFrame) -> pd.Series:
+    """Rule-based scheduled (1) vs surprise (0) label for each sanctions event.
+
+    * EU numbered packages are negotiated in public among member states and
+      their content usually leaks before adoption: anticipated.
+    * OFAC actions dated 22-26 February from 2023 on (invasion anniversary) or within one
+      calendar day of an EU numbered package (coordinated G7/EU rounds):
+      anticipated.
+    * Everything else is a surprise.
+
+    The rule is a documented starting point, not ground truth; hand overrides
+    in ``data/manual/sanctions_event_attributes.csv`` win over it, and the
+    evaluation also has a data-driven (news-primed) label as a cross-check.
+    An existing non-blank ``anticipated`` value is kept.
+    """
+    existing = pd.to_numeric(df.get("anticipated", pd.Series(pd.NA, index=df.index)), errors="coerce")
+    if df.empty or "date" not in df or "authority" not in df:
+        return existing.astype("Int64")
+    dates = pd.to_datetime(df["date"], errors="coerce").dt.normalize()
+    authority = df["authority"].astype(str)
+    package = pd.to_numeric(df.get("eu_package_no", pd.Series(pd.NA, index=df.index)), errors="coerce")
+    eu_package = authority.eq("EU") & package.notna()
+    package_dates = dates[eu_package].dropna().unique()
+    (start_month, start_day), (end_month, end_day) = ANNIVERSARY_WINDOW
+    month_day = dates.dt.month * 100 + dates.dt.day
+    # Only from 2023: the February 2022 actions answered the invasion itself
+    # and were not scheduled.
+    anniversary = month_day.between(start_month * 100 + start_day, end_month * 100 + end_day) \
+        & dates.dt.year.ge(FIRST_ANNIVERSARY_YEAR)
+    if len(package_dates):
+        gaps = np.abs(dates.to_numpy()[:, None] - np.asarray(package_dates)[None, :])
+        near_package = pd.Series(
+            (gaps <= np.timedelta64(COORDINATION_DAYS, "D")).any(axis=1), index=df.index
+        )
+    else:
+        near_package = pd.Series(False, index=df.index)
+    ofac = authority.eq("OFAC") & (anniversary | near_package)
+    rule = (eu_package | ofac).astype(int).where(dates.notna())
+    return existing.where(existing.notna(), rule).astype("Int64")
+
+
 def load_attribute_overrides(path=None) -> pd.DataFrame:
     """Hand-entered attribute values keyed by ``url``; blank cells mean 'keep derived'."""
     path = path or config.EVENT_ATTRIBUTES
@@ -284,8 +332,8 @@ def add_attributes(df: pd.DataFrame, overrides: pd.DataFrame | None = None) -> p
     """Derive measure type, severity (1-3), action and linked assets for each event.
 
     Derived values follow a written rubric (see PIPELINE.md). ``anticipated``
-    and ``effective_date`` cannot be derived from titles and stay blank unless
-    entered in ``data/manual/sanctions_event_attributes.csv``.
+    follows :func:`label_anticipated`; ``effective_date`` stays blank unless
+    entered in ``data/manual/sanctions_event_attributes.csv`` (EU: OJ date).
     """
     df = df.copy()
     derived = [(_ofac_attributes if a == "OFAC" else _eu_attributes)(row)
@@ -297,7 +345,7 @@ def add_attributes(df: pd.DataFrame, overrides: pd.DataFrame | None = None) -> p
     df["action"] = np.select(
         [df["tightening"] & df["easing"], df["tightening"], df["easing"], renewal],
         ["mixed", "new", "ease", "extend"], default="other")
-    df["anticipated"] = pd.NA
+    df["anticipated"] = label_anticipated(df)
     df["effective_date"] = df["ojl_date"] if "ojl_date" in df else pd.NA
     df["linked_assets"] = df["sector_tags"].map(linked_assets)
     overrides = load_attribute_overrides() if overrides is None else overrides
@@ -309,6 +357,7 @@ def add_attributes(df: pd.DataFrame, overrides: pd.DataFrame | None = None) -> p
                 values = key.map(ov[col]).replace("", pd.NA)
                 df[col] = values.where(values.notna(), df[col])
     df["severity"] = pd.to_numeric(df["severity"], errors="coerce").astype("Int64")
+    df["anticipated"] = pd.to_numeric(df["anticipated"], errors="coerce").astype("Int64")
     return df
 
 

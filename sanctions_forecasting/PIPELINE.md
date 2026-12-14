@@ -148,7 +148,7 @@ attributes next to the original flags (`events.add_attributes`):
 | `measure_types` | `asset_freeze`, `delisting`, `licence`, `directive`, `determination`, `import_ban`, `export_ban`, `price_cap`, `investment_ban`, `services_ban`, `sovereign_debt`, `central_bank`, `shipping`, `swift` (EU only) | OFAC: title flags + action-page text; EU: title and review notes |
 | `action` | `new`, `ease`, `mixed`, `extend`, `other` | tightening/easing flags; renewal wording |
 | `severity` | 1 minor, 2 sectoral/medium, 3 major | OFAC: 3 if >=100 SDN additions or a price-cap action, 2 if >=20 additions or a directive/determination/regulation; EU: 3 for an economic package, 2 for other economic measures or >=50 listings |
-| `anticipated` | 1 if pre-announced or leaked | hand-entered only |
+| `anticipated` | 1 if pre-announced or leaked | rule: EU numbered package; OFAC action on 22-26 Feb (2023 on) or within one day of an EU package; hand overrides win |
 | `effective_date` | entry into force / OJ date | EU `ojl_date`, otherwise hand-entered |
 | `linked_assets` | assets whose `config.yaml` sanctions sectors match `sector_tags` | derived |
 
@@ -173,7 +173,9 @@ The panel adds intensity features for targeted tightening events
 `ev_log_designated_5d`, `ev_trade_measure_5d`). They feed a separate
 `price+sanctions+intensity` ablation and the walk-forward M4 model in
 `evaluate.py` (price + sanctions + intensity, tested against B1 like M1-M3).
-M2 and M3 keep the original sanctions features.
+M2 and M3 keep the original sanctions features. The panel also holds
+`ev_tightening_{sched,surprise,primed,unprimed}_5d` (and `_decay`) for the
+scheduled vs surprise models M7 and M9.
 
 ## GDELT news inputs
 
@@ -220,7 +222,8 @@ explicit in `config/config.yaml`.
 
 `run_evaluation.py` evaluates B0 (naive), B1 (price only), M1 (price + GDELT
 V2Tone), M2 (price + sanctions), M3 (price + GDELT V2Tone + sanctions), and M4
-(price + sanctions + sanctions intensity).
+(price + sanctions + sanctions intensity), plus the war-news separation models
+described below.
 There is no external Loughran--McDonald input. All models use the same
 expanding-window folds and the same eligible rows. Any date with a lagged
 coverage mask is excluded rather than imputed as zero.
@@ -228,6 +231,45 @@ coverage mask is excluded rather than imputed as zero.
 ```powershell
 python sanctions_forecasting/run_evaluation.py
 ```
+
+### Separating sanctions from war news
+
+Sanctions often follow escalation, so a sanctions feature can look useful only
+because it tracks war news. Each sanctions comparison is therefore run two
+ways (DL-016):
+
+| Model | Features | Compared with | Question |
+|---|---|---|---|
+| M2 | price + sanctions | B1 | sanctions gain **without** separation |
+| M4 | price + sanctions + intensity | B1 | intensity gain without separation |
+| W1 | price + war news | B1 | how much war news alone helps |
+| M5 | price + war news + sanctions | W1 | sanctions gain **with** separation (primary) |
+| M6 | price + sanctions residualized on war news | B1 | gain after removing the war-predictable part |
+| M7 | price + war news + scheduled/surprise tightening (rule label) | W1 | does the signal come from surprises? |
+| M8 | price + war news + sanctions + intensity | W1 | intensity gain with separation |
+| M9 | price + war news + news-primed/unprimed tightening | W1 | as M7, with a data-driven label |
+
+War news is the `war` GDELT topic: ARMEDCONFLICT or MILITARY articles that are
+not also flagged SANCTIONS (`news_war_count`, `news_war_tone`). The evaluator
+adds a log count and a 20-session volume shock fold by fold. M6 residualizes
+each sanctions column on those war features with an OLS fitted on the training
+window only.
+
+Outputs:
+
+- `significance.csv`: each model against the model it extends (`baseline`,
+  `comparison` = `vs_B1` or `vs_W1`); `mse_difference_baseline_minus_model`
+  replaces the old `..._b1_minus_model` column.
+- `separation.csv`: per asset and horizon, `gain_without` (B1 to M2),
+  `gain_with` (W1 to M5), `share_surviving`, the M6 cross-check, and
+  Holm-adjusted Clark-West and DM p-values. The same for intensity (M4, M8).
+- `regime_metrics.csv`: `regime_split` = `sanctions_event` or `war_news`;
+  the latter compares high-war-news with calm days.
+- `plots/cumulative_oos_error_difference_vs_W1_h{1,5}.png`.
+
+Reading `share_surviving`: close to 1 means sanctions carry their own signal;
+close to 0 means the apparent effect was war news; in between means partly
+separate. Read it only where `gain_without` is positive and next to the p-values.
 
 ## Pipeline flow
 

@@ -138,7 +138,10 @@ def test_m3_combines_gdelt_and_sanctions_without_an_external_lexicon():
 
     statuses = result.metrics.groupby("model")["status"].first().to_dict()
     assert statuses["M3"] == "ok"
-    assert set(statuses) == {"B0", "B1", "M1", "M2", "M3", "M4"}
+    assert set(statuses) == set(ev.MODEL_ORDER)
+    # Without the clean war-news columns the separation models are reported
+    # as unavailable rather than silently fitted on something else.
+    assert {statuses[name] for name in ("W1", "M5", "M6", "M7", "M8", "M9")} == {"unavailable"}
 
 
 def test_lagged_news_coverage_gap_is_excluded_instead_of_zero_imputed():
@@ -216,3 +219,90 @@ def test_event_study_uses_included_events_and_splits_direction():
     assert set(cars["direction"]) == {"tightening"}
     assert set(cars["window"]) == {"[0,1]", "[0,5]", "[-5,-1]"}
     assert cars.loc[cars["window"] == "[0,1]", "car"].item() > 0.05
+
+
+def war_confounded_panel(n=320, seed=11, sanctions_noise=0.3):
+    """Sanctions that only proxy for war news: the target depends on war news alone."""
+    data = synthetic_panel(n=n, signal=False, seed=seed)
+    rng = np.random.default_rng(seed + 1)
+    war = rng.normal(size=n)
+    target = rng.normal(scale=0.01, size=n)
+    target[1:] += 0.05 * war[:-1]
+    data["fwd1"] = target
+    data["fwd5"] = target + rng.normal(scale=0.002, size=n)
+    data["news_war_tone"] = war
+    data["news_war_count"] = rng.poisson(20, size=n)
+    # The sanctions feature follows war news closely but adds nothing of its own.
+    data["ev_tightening_5d"] = war + sanctions_noise * rng.normal(size=n)
+    for column in ("ev_tightening_sched_5d", "ev_tightening_sched_5d_decay",
+                   "ev_tightening_surprise_5d", "ev_tightening_surprise_5d_decay",
+                   "ev_tightening_primed_5d", "ev_tightening_primed_5d_decay",
+                   "ev_tightening_unprimed_5d", "ev_tightening_unprimed_5d_decay"):
+        data[column] = 0.0
+    return data
+
+
+def test_separation_models_expose_a_sanctions_effect_that_is_only_war_news():
+    result = ev.run_walk_forward(
+        war_confounded_panel(), horizons=(1,), initial_train=100, test_step=20, embargo=5,
+        final_holdout=20, bootstrap_reps=20, random_state=43,
+    )
+    statuses = result.metrics.groupby("model")["status"].first().to_dict()
+    assert {statuses[name] for name in ev.MODEL_ORDER} == {"ok"}
+
+    significance = ev.significance_tests(result.predictions, bootstrap_reps=20)
+    comparisons = significance.drop_duplicates("model").set_index("model")["comparison"].to_dict()
+    assert comparisons["M2"] == "vs_B1" and comparisons["M5"] == "vs_W1" and comparisons["M7"] == "vs_W1"
+    assert "clark_west" in set(significance.loc[significance["model"] == "M5", "test"])
+
+    summary = ev.separation_summary(significance)
+    basic = summary.query("sanctions_set == 'basic' and horizon == 1 and split == 'cv'").iloc[0]
+    # Without separation the proxy looks useful; with war news held fixed, or
+    # after residualizing it on war news, almost nothing is left.
+    assert basic["gain_without"] > 0
+    assert basic["gain_with"] < 0.3 * basic["gain_without"]
+    assert basic["gain_residualized"] < 0.3 * basic["gain_without"]
+    assert basic["share_surviving"] < 0.3
+
+    assert {"high_war_news", "calm_war_news"} <= set(
+        result.regime_metrics.loc[result.regime_metrics["regime_split"] == "war_news", "regime"]
+    )
+    assert result.leakage["passes"].all()
+
+
+def test_residualization_uses_training_rows_only():
+    rng = np.random.default_rng(3)
+    z_train, z_test = rng.normal(size=(50, 2)), rng.normal(size=(10, 2))
+    x_train = z_train @ np.array([[1.0], [-2.0]]) + 0.5 + rng.normal(scale=0.1, size=(50, 1))
+    x_test = rng.normal(size=(10, 1))
+    r_train, r_test, coef = ev.residualize_features(x_train, x_test, z_train, z_test)
+    _, r_test_changed, coef_changed = ev.residualize_features(x_train, x_test + 100.0, z_train, z_test * 5)
+
+    np.testing.assert_allclose(coef, coef_changed)
+    np.testing.assert_allclose(coef.ravel(), [0.5, 1.0, -2.0], atol=0.1)
+    np.testing.assert_allclose(r_test, x_test - np.column_stack([np.ones(10), z_test]) @ coef)
+    assert abs(float(np.corrcoef(r_train.ravel(), z_train[:, 0])[0, 1])) < 1e-8
+    assert not np.allclose(r_test, r_test_changed)
+
+
+def test_fold_local_war_shock_does_not_change_when_future_war_news_changes():
+    prepared = ev.prepare_evaluation_panel(war_confounded_panel())
+    base = ev._add_fold_news_surprises(prepared)
+    changed = prepared.copy()
+    changed.loc[changed.index[60]:, "lag_news_war_count"] += 500
+    changed = ev._add_fold_news_surprises(changed)
+    columns = list(ev.WAR_DYNAMIC_FEATURES)
+    pd.testing.assert_frame_equal(base.loc[:59, columns], changed.loc[:59, columns])
+    assert base["lag_news_war_shock_20"].iloc[:21].isna().all()
+
+
+def test_m6_residualizes_sanctions_on_war_news_and_m7_replaces_the_unsplit_tightening():
+    specs = ev.model_specs(ev.prepare_evaluation_panel(war_confounded_panel()))
+    assert specs["M6"].residualize == tuple(c for c in ev.SANCTION_MODEL_FEATURES)
+    assert specs["M6"].residualize_on == ev.WAR_MODEL_FEATURES
+    assert set(specs["M6"].features) == set(specs["M2"].features)
+    assert set(specs["W1"].features) < set(specs["M5"].features)
+    assert set(specs["W1"].features) < set(specs["M7"].features)
+    assert not set(ev.SPLIT_REPLACES) & set(specs["M7"].features)
+    assert set(ev.SCHEDULE_MODEL_FEATURES) <= set(specs["M7"].features)
+    assert set(ev.PRIMED_MODEL_FEATURES) <= set(specs["M9"].features)

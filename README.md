@@ -38,6 +38,11 @@ GDELT `V2Tone` is the official news-sentiment feature set. The active
 walk-forward suite is B0 (naive), B1 (price only), M1 (price + GDELT), M2
 (price + sanctions), M3 (price + GDELT + sanctions), and M4 (price +
 sanctions + sanctions intensity: severity, entity counts, trade measures).
+To separate sanctions from the war news that triggers them, it also runs W1
+(price + war news) and M5-M9 (sanctions with war news held fixed, residualized,
+or split into scheduled vs surprise events); `results/separation.csv` shows how
+much of the sanctions gain survives. See
+[`PIPELINE.md`](sanctions_forecasting/PIPELINE.md#separating-sanctions-from-war-news).
 
 The latest reproducible diagnostic run and its limitations are summarised in
 [`reports/RESULTS.md`](reports/RESULTS.md).

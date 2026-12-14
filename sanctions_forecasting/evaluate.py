@@ -27,7 +27,7 @@ import config
 
 log = logging.getLogger(__name__)
 
-MODEL_ORDER = ("B0", "B1", "M1", "M2", "M3", "M4")
+MODEL_ORDER = ("B0", "B1", "M1", "M2", "M3", "M4", "W1", "M5", "M6", "M7", "M8", "M9")
 MODEL_LABELS = {
     "B0": "naive",
     "B1": "price_only",
@@ -35,7 +35,23 @@ MODEL_LABELS = {
     "M2": "price_plus_sanctions",
     "M3": "price_plus_gdelt_and_sanctions",
     "M4": "price_plus_sanctions_and_intensity",
+    # Confound separation (DL-016): does sanctions information still help once
+    # the model already knows what the war news said?
+    "W1": "price_plus_war_news",
+    "M5": "price_plus_war_news_and_sanctions",
+    "M6": "price_plus_sanctions_residualized_on_war_news",
+    "M7": "price_plus_war_news_and_scheduled_vs_surprise_sanctions",
+    "M8": "price_plus_war_news_sanctions_and_intensity",
+    "M9": "price_plus_war_news_and_news_primed_vs_unprimed_sanctions",
 }
+# Each candidate is tested against the model it extends.  Every pair is
+# nested, so the one-sided Clark--West test is valid for all of them.
+MODEL_BASELINES = {
+    "B0": "B1", "M1": "B1", "M2": "B1", "M3": "B1", "M4": "B1", "W1": "B1",
+    "M5": "W1", "M6": "B1", "M7": "W1", "M8": "W1", "M9": "W1",
+}
+# (without separation, with separation) pairs reported in separation.csv.
+SEPARATION_PAIRS = (("basic", "M2", "M5"), ("intensity", "M4", "M8"))
 PRICE_LAG = re.compile(r"ret_lag\d+$")
 NEWS_COVERAGE_COLUMNS = {"news_coverage_observed", "news_coverage_masked", "news_coverage_run_days"}
 GDELT_RAW_FEATURES = ("lag_news_sector_tone", "lag_news_sector_count", "lag_news_sector_share")
@@ -56,6 +72,26 @@ INTENSITY_MODEL_FEATURES = (
     "lag_ev_severity_5d", "lag_ev_severity_20d", "lag_ev_major_20d", "lag_ev_days_since_major",
     "lag_ev_log_designated_5d", "lag_ev_trade_measure_5d",
 )
+# Clean war news: conflict/military articles that are *not* flagged SANCTIONS
+# (news.TOPIC_EXCLUDE_FLAGS).  The log count and the shock are built fold-locally
+# from the lagged raw columns in ``_add_fold_news_surprises``.
+WAR_RAW_FEATURES = ("lag_news_war_tone", "lag_news_war_count")
+WAR_DYNAMIC_FEATURES = ("lag_news_war_log_count", "lag_news_war_shock_20")
+WAR_MODEL_FEATURES = ("lag_news_war_tone", *WAR_DYNAMIC_FEATURES)
+WAR_SHOCK_WINDOW = 20
+# Top third of the training window's war shock defines a high-war-news day.
+WAR_REGIME_QUANTILE = 2 / 3
+# Tightening split by anticipation (features_models.SCHEDULE_COLS/PRIMED_COLS).
+SCHEDULE_MODEL_FEATURES = (
+    "lag_ev_tightening_sched_5d", "lag_ev_tightening_sched_5d_decay",
+    "lag_ev_tightening_surprise_5d", "lag_ev_tightening_surprise_5d_decay",
+)
+PRIMED_MODEL_FEATURES = (
+    "lag_ev_tightening_primed_5d", "lag_ev_tightening_primed_5d_decay",
+    "lag_ev_tightening_unprimed_5d", "lag_ev_tightening_unprimed_5d_decay",
+)
+# The split columns replace these two, so M7/M9 do not double count.
+SPLIT_REPLACES = ("lag_ev_tightening_5d", "lag_ev_tightening_5d_decay")
 RIDGE_ALPHAS = np.logspace(-2, 5, 12)
 
 
@@ -77,6 +113,10 @@ class ModelSpec:
     features: tuple[str, ...]
     available: bool
     note: str = ""
+    # Columns of ``features`` replaced, fold by fold, by their residuals from an
+    # OLS on ``residualize_on`` fitted on the training window only.
+    residualize: tuple[str, ...] = ()
+    residualize_on: tuple[str, ...] = ()
 
 
 @dataclass
@@ -184,7 +224,7 @@ def assert_lagged_features(features: Iterable[str]) -> None:
 
 
 def model_specs(panel: pd.DataFrame) -> dict[str, ModelSpec]:
-    """Build the active B0/B1/M1/M2/M3/M4 GDELT-and-sanctions ablation suite."""
+    """Build the B/M ablation suite, including the war-news separation models."""
     price = tuple(sorted(
         (column for column in panel.columns if PRICE_LAG.fullmatch(str(column))),
         key=lambda column: int(str(column).removeprefix("ret_lag")),
@@ -193,6 +233,10 @@ def model_specs(panel: pd.DataFrame) -> dict[str, ModelSpec]:
     gdelt = GDELT_MODEL_FEATURES if gdelt_available else ()
     sanctions = tuple(column for column in SANCTION_MODEL_FEATURES if column in panel.columns)
     intensity = tuple(column for column in INTENSITY_MODEL_FEATURES if column in panel.columns)
+    war = WAR_MODEL_FEATURES if all(column in panel.columns for column in WAR_RAW_FEATURES) else ()
+    schedule = SCHEDULE_MODEL_FEATURES if all(c in panel.columns for c in SCHEDULE_MODEL_FEATURES) else ()
+    primed = PRIMED_MODEL_FEATURES if all(c in panel.columns for c in PRIMED_MODEL_FEATURES) else ()
+    unsplit = tuple(column for column in sanctions if column not in SPLIT_REPLACES)
 
     def spec(name: str, features: tuple[str, ...], required: tuple[tuple[str, tuple[str, ...]], ...]) -> ModelSpec:
         missing = [label for label, columns in required if not columns]
@@ -209,9 +253,32 @@ def model_specs(panel: pd.DataFrame) -> dict[str, ModelSpec]:
         "M4": spec("M4", price + sanctions + intensity, (
             ("price lag", price), ("sanctions", sanctions), ("sanctions intensity", intensity),
         )),
+        "W1": spec("W1", price + war, (("price lag", price), ("war news", war))),
+        "M5": spec("M5", price + war + sanctions, (
+            ("price lag", price), ("war news", war), ("sanctions", sanctions),
+        )),
+        "M7": spec("M7", price + war + unsplit + schedule, (
+            ("price lag", price), ("war news", war), ("sanctions", sanctions),
+            ("scheduled/surprise sanctions", schedule),
+        )),
+        "M8": spec("M8", price + war + sanctions + intensity, (
+            ("price lag", price), ("war news", war), ("sanctions", sanctions), ("sanctions intensity", intensity),
+        )),
+        "M9": spec("M9", price + war + unsplit + primed, (
+            ("price lag", price), ("war news", war), ("sanctions", sanctions),
+            ("news-primed sanctions", primed),
+        )),
     }
+    # M6 keeps M2's features, but each sanctions column is replaced by the part
+    # that the (lagged) war news cannot explain in the training window.
+    m6 = spec("M6", price + sanctions, (("price lag", price), ("sanctions", sanctions), ("war news", war)))
+    specs["M6"] = ModelSpec(m6.name, m6.features, m6.available, m6.note,
+                            residualize=sanctions if m6.available else (),
+                            residualize_on=war if m6.available else ())
+    specs = {name: specs[name] for name in MODEL_ORDER}
     for item in specs.values():
         assert_lagged_features(item.features)
+        assert_lagged_features(item.residualize_on)
     return specs
 
 
@@ -249,6 +316,20 @@ def walk_forward_splits(dates: Iterable, initial_train: int, test_step: int,
     return folds
 
 
+def residualize_features(x_train: np.ndarray, x_test: np.ndarray, z_train: np.ndarray,
+                         z_test: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Remove the part of ``x`` that ``z`` explains, using training rows only.
+
+    Fits ``x = a + z b`` by OLS on the training window and returns training
+    and test residuals computed with those *training* coefficients, plus the
+    coefficients (intercept first).  Test rows never influence the fit.
+    """
+    z1_train = np.column_stack([np.ones(len(z_train)), z_train])
+    z1_test = np.column_stack([np.ones(len(z_test)), z_test])
+    coefficients, *_ = np.linalg.lstsq(z1_train, x_train, rcond=None)
+    return x_train - z1_train @ coefficients, x_test - z1_test @ coefficients, coefficients
+
+
 def _fit_predictions(train: pd.DataFrame, test: pd.DataFrame, target: str, spec: ModelSpec,
                      rng: np.random.Generator, shuffle_labels: bool = False,
                      shuffle_features: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -267,6 +348,13 @@ def _fit_predictions(train: pd.DataFrame, test: pd.DataFrame, target: str, spec:
     features = list(spec.features)
     x_train = train[features].to_numpy(dtype=float, copy=True)
     x_test = test[features].to_numpy(dtype=float, copy=True)
+    if spec.residualize:
+        positions = [features.index(column) for column in spec.residualize]
+        x_train[:, positions], x_test[:, positions], _ = residualize_features(
+            x_train[:, positions], x_test[:, positions],
+            train[list(spec.residualize_on)].to_numpy(dtype=float),
+            test[list(spec.residualize_on)].to_numpy(dtype=float),
+        )
     y_regression, y_classification = y_train.copy(), train_direction.copy()
     if shuffle_labels:
         y_regression = rng.permutation(y_regression)
@@ -308,6 +396,13 @@ def _add_fold_news_surprises(frame: pd.DataFrame) -> pd.DataFrame:
     the baseline therefore uses only earlier source observations.
     """
     out = frame.sort_values("date").copy()
+    if "lag_news_war_count" in out:
+        # log1p keeps the heavy-tailed article count on a usable scale; the
+        # shock compares it with the preceding 20 sessions only.
+        war_volume = np.log1p(pd.to_numeric(out["lag_news_war_count"], errors="coerce"))
+        out["lag_news_war_log_count"] = war_volume
+        out["lag_news_war_shock_20"] = war_volume - war_volume.shift(1).rolling(
+            WAR_SHOCK_WINDOW, min_periods=WAR_SHOCK_WINDOW).mean()
     tone_name, count_name = "lag_news_sector_tone", "lag_news_sector_count"
     if tone_name not in out or count_name not in out:
         return out
@@ -323,7 +418,7 @@ def _add_fold_news_surprises(frame: pd.DataFrame) -> pd.DataFrame:
 
 def _static_input_features(features: Iterable[str]) -> set[str]:
     """Return saved-panel columns required before fold-local news engineering."""
-    dynamic = set(GDELT_DYNAMIC_FEATURES)
+    dynamic = {*GDELT_DYNAMIC_FEATURES, *WAR_DYNAMIC_FEATURES}
     return {feature for feature in features if feature not in dynamic}
 
 
@@ -334,7 +429,9 @@ def _prediction_rows(data: pd.DataFrame, folds: list[Fold], specs: dict[str, Mod
     rng = np.random.default_rng(random_state)
     requested = tuple(models or MODEL_ORDER)
     available = [item for name, item in specs.items() if name in requested and item.available]
-    all_features = sorted({feature for item in available for feature in item.features})
+    all_features = sorted({
+        feature for item in available for feature in (*item.features, *item.residualize_on)
+    })
     static_features = sorted(_static_input_features(all_features))
     rows: list[dict] = []
     for asset, asset_data in data.groupby("asset", sort=True):
@@ -367,6 +464,14 @@ def _prediction_rows(data: pd.DataFrame, folds: list[Fold], specs: dict[str, Mod
                 # ``SANCTION_MODEL_FEATURES``.
                 event_source = test["lag_ev_sanctions_event_5d"] if "lag_ev_sanctions_event_5d" in test else pd.Series(0.0, index=test.index)
                 event_week = pd.to_numeric(event_source, errors="coerce").fillna(0).gt(0)
+                # War-news regime: the threshold comes from the training window.
+                if "lag_news_war_shock_20" in test and train["lag_news_war_shock_20"].notna().any():
+                    threshold = float(train["lag_news_war_shock_20"].quantile(WAR_REGIME_QUANTILE))
+                    war_shock = pd.to_numeric(test["lag_news_war_shock_20"], errors="coerce")
+                    war_regime = np.where(war_shock.isna(), "unknown",
+                                          np.where(war_shock > threshold, "high_war_news", "calm_war_news"))
+                else:
+                    war_regime = np.full(len(test), "unknown", dtype=object)
                 for item in available:
                     prediction, probability, direction = _fit_predictions(
                         train, test, target, item, rng, shuffle_labels, shuffle_features
@@ -387,6 +492,7 @@ def _prediction_rows(data: pd.DataFrame, folds: list[Fold], specs: dict[str, Mod
                             "pred_direction": direction[position],
                             "historical_mean": historical_mean,
                             "regime": "sanctions_event_week" if event_week.iloc[position] else "non_event_week",
+                            "war_regime": war_regime[position],
                         })
     return pd.DataFrame(rows)
 
@@ -525,15 +631,27 @@ def _leakage_summary(predictions: pd.DataFrame, check: str, tolerance: float) ->
 
 
 def summarize_regime_metrics(predictions: pd.DataFrame) -> pd.DataFrame:
-    """Report matched OOS performance in targeted sanctions-event versus other weeks."""
+    """Report matched OOS performance by sanctions-event week and by war-news intensity.
+
+    ``regime_split`` names the split: ``sanctions_event`` (any included
+    release in the last five sessions or not) or ``war_news`` (lagged war
+    shock in the top third of the training window or not).  If sanctions
+    models only gain in high-war-news days, confounding remains plausible.
+    """
     if predictions.empty or "regime" not in predictions:
         return pd.DataFrame()
     parts = []
-    for regime, frame in predictions.groupby("regime", sort=True):
-        summary = summarize_metrics(frame, bootstrap_reps=0)
-        if not summary.empty:
-            summary.insert(5, "regime", regime)
-            parts.append(summary)
+    for split_name, column in (("sanctions_event", "regime"), ("war_news", "war_regime")):
+        if column not in predictions:
+            continue
+        for regime, frame in predictions.groupby(column, sort=True):
+            if regime == "unknown":
+                continue
+            summary = summarize_metrics(frame, bootstrap_reps=0)
+            if not summary.empty:
+                summary.insert(5, "regime", regime)
+                summary.insert(5, "regime_split", split_name)
+                parts.append(summary)
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
 
@@ -657,41 +775,46 @@ def holm_adjust(p_values: pd.Series) -> pd.Series:
 
 def significance_tests(predictions: pd.DataFrame, bootstrap_reps: int = 500,
                        block_size: int = 5, random_state: int = 42) -> pd.DataFrame:
-    """Run DM, Clark--West, McNemar, bootstrap, and Holm tests versus B1."""
+    """Run DM, Clark--West, McNemar, bootstrap, and Holm tests against each model's baseline.
+
+    Baselines come from ``MODEL_BASELINES``: B1 for the original suite and
+    M6, W1 for the separation models M5/M7/M8/M9.
+    """
     if predictions.empty or "B1" not in set(predictions["model"]):
         return pd.DataFrame()
     key_columns = ["asset", "horizon", "date", "fold", "split"]
     rows = []
     sequence = 0
     for (asset, horizon, split), group in predictions.groupby(["asset", "horizon", "split"], sort=True):
-        baseline = group.loc[group["model"] == "B1", [
-            *key_columns, "actual_return", "actual_direction", "pred_return", "pred_direction",
-        ]].rename(columns={"pred_return": "b1_prediction", "pred_direction": "b1_direction"})
         for model in MODEL_ORDER:
-            if model == "B1":
+            base_model = MODEL_BASELINES.get(model)
+            if base_model is None:
                 continue
+            baseline = group.loc[group["model"] == base_model, [
+                *key_columns, "actual_return", "actual_direction", "pred_return", "pred_direction",
+            ]].rename(columns={"pred_return": "base_prediction", "pred_direction": "base_direction"})
             candidate = group.loc[group["model"] == model, [*key_columns, "pred_return", "pred_direction"]].rename(
                 columns={"pred_return": "candidate_prediction", "pred_direction": "candidate_direction"}
             )
             paired = baseline.merge(candidate, on=key_columns, how="inner")
             if len(paired) < 3:
                 continue
-            b1_error = paired["actual_return"] - paired["b1_prediction"]
+            base_error = paired["actual_return"] - paired["base_prediction"]
             candidate_error = paired["actual_return"] - paired["candidate_prediction"]
-            loss_difference = b1_error.to_numpy() ** 2 - candidate_error.to_numpy() ** 2
+            loss_difference = base_error.to_numpy() ** 2 - candidate_error.to_numpy() ** 2
             loss_ci = block_bootstrap_ci(loss_difference, np.mean, block_size, bootstrap_reps, random_state + sequence)
             sequence += 1
             dm_stat, dm_p = diebold_mariano(loss_difference, int(horizon))
-            b1_correct = paired["actual_direction"].to_numpy() == paired["b1_direction"].to_numpy()
+            base_correct = paired["actual_direction"].to_numpy() == paired["base_direction"].to_numpy()
             candidate_correct = paired["actual_direction"].to_numpy() == paired["candidate_direction"].to_numpy()
-            mc_stat, mc_p = mcnemar_test(b1_correct, candidate_correct)
+            mc_stat, mc_p = mcnemar_test(base_correct, candidate_correct)
             tests = [
                 ("diebold_mariano_hac_harvey", dm_stat, dm_p, "two-sided"),
                 ("mcnemar_exact", mc_stat, mc_p, "two-sided"),
             ]
-            if model in {"M1", "M2", "M3", "M4"}:
+            if model != "B0":
                 cw_stat, cw_p = clark_west(
-                    b1_error, candidate_error, paired["b1_prediction"], paired["candidate_prediction"], int(horizon)
+                    base_error, candidate_error, paired["base_prediction"], paired["candidate_prediction"], int(horizon)
                 )
                 tests.append(("clark_west", cw_stat, cw_p, "one-sided: candidate improves"))
             for test, statistic, p_value, alternative in tests:
@@ -700,10 +823,11 @@ def significance_tests(predictions: pd.DataFrame, bootstrap_reps: int = 500,
                     "horizon": int(horizon),
                     "split": split,
                     "model": model,
-                    "comparison": "vs_B1",
+                    "comparison": f"vs_{base_model}",
+                    "baseline": base_model,
                     "test": test,
                     "n_oos": int(len(paired)),
-                    "mean_squared_error_difference_b1_minus_model": float(loss_difference.mean()),
+                    "mse_difference_baseline_minus_model": float(loss_difference.mean()),
                     "loss_difference_ci_low": loss_ci[0],
                     "loss_difference_ci_high": loss_ci[1],
                     "statistic": statistic,
@@ -720,6 +844,55 @@ def significance_tests(predictions: pd.DataFrame, bootstrap_reps: int = 500,
         output.loc[indices, "p_holm"] = adjusted
         output.loc[indices, "holm_reject_0_05"] = adjusted.lt(0.05)
     return output.sort_values(["split", "horizon", "model", "test", "asset"]).reset_index(drop=True)
+
+
+def separation_summary(significance: pd.DataFrame) -> pd.DataFrame:
+    """Sanctions gain without vs with war news held fixed, per asset and horizon.
+
+    ``gain_without`` is MSE(B1) - MSE(M2) (or M4 for the intensity set) and
+    ``gain_with`` is MSE(W1) - MSE(M5) (or M8).  ``share_surviving`` is their
+    ratio, reported only where the gain without separation is positive.  The
+    residualized M6 gain over B1 is a cross-check for the basic set.
+    """
+    if significance.empty:
+        return pd.DataFrame()
+    keys = ["asset", "horizon", "split"]
+    dm = significance.loc[significance["test"] == "diebold_mariano_hac_harvey"]
+    cw = significance.loc[significance["test"] == "clark_west"]
+
+    def column(model: str, frame: pd.DataFrame, source: str, name: str) -> pd.DataFrame:
+        return frame.loc[frame["model"] == model, [*keys, source]].rename(columns={source: name})
+
+    rows = []
+    for sanctions_set, without, with_control in SEPARATION_PAIRS:
+        parts = [
+            column(without, dm, "mse_difference_baseline_minus_model", "gain_without"),
+            column(with_control, dm, "mse_difference_baseline_minus_model", "gain_with"),
+            column(without, cw, "p_holm", "clark_west_p_holm_without"),
+            column(with_control, cw, "p_holm", "clark_west_p_holm_with"),
+            column(without, dm, "p_holm", "dm_p_holm_without"),
+            column(with_control, dm, "p_holm", "dm_p_holm_with"),
+        ]
+        if sanctions_set == "basic":
+            parts += [
+                column("M6", dm, "mse_difference_baseline_minus_model", "gain_residualized"),
+                column("M6", cw, "p_holm", "clark_west_p_holm_residualized"),
+            ]
+        merged = parts[0]
+        for part in parts[1:]:
+            merged = merged.merge(part, on=keys, how="outer")
+        if merged.empty:
+            continue
+        merged.insert(3, "sanctions_set", sanctions_set)
+        merged.insert(4, "model_without", f"{without} vs {MODEL_BASELINES[without]}")
+        merged.insert(5, "model_with", f"{with_control} vs {MODEL_BASELINES[with_control]}")
+        positive = merged["gain_without"] > 0
+        merged["share_surviving"] = np.where(positive, merged["gain_with"] / merged["gain_without"].where(positive), np.nan)
+        rows.append(merged)
+    if not rows:
+        return pd.DataFrame()
+    return pd.concat(rows, ignore_index=True).sort_values(
+        ["split", "sanctions_set", "horizon", "asset"]).reset_index(drop=True)
 
 
 def _truthy(values: pd.Series) -> pd.Series:
@@ -828,6 +1001,61 @@ def summarize_event_study(cars: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _cumulative_difference_plot(plt, frame: pd.DataFrame, key: list[str], base_model: str,
+                                candidates: tuple[str, ...], horizon, path: Path) -> Path | None:
+    """Cumulative OOS squared-error improvement of each candidate over one baseline."""
+    baseline = frame.loc[frame["model"] == base_model, [*key, "actual_return", "pred_return"]].rename(
+        columns={"pred_return": "base_prediction"}
+    )
+    if baseline.empty:
+        return None
+    fig, axis = plt.subplots(figsize=(10, 5.5))
+    plotted = False
+    shaded_gaps: set[tuple[pd.Timestamp, pd.Timestamp]] = set()
+    for model in candidates:
+        candidate = frame.loc[frame["model"] == model, [*key, "pred_return"]].rename(
+            columns={"pred_return": "candidate_prediction"}
+        )
+        paired = baseline.merge(candidate, on=key, how="inner")
+        if paired.empty:
+            continue
+        difference = (paired["actual_return"] - paired["base_prediction"]) ** 2 - (
+            paired["actual_return"] - paired["candidate_prediction"]
+        ) ** 2
+        cumulative = pd.DataFrame({"date": paired["date"], "difference": difference}) \
+            .groupby("date")["difference"].mean().sort_index().cumsum()
+        # Walk-forward embargoes can naturally create about a week between
+        # OOS folds.  Only a longer interval is a coverage-gap break in
+        # this plot; the configured 2025 outage spans more than two weeks.
+        date_gaps = cumulative.index.to_series().diff().gt(pd.Timedelta(days=14))
+        values = cumulative.copy()
+        # Do not visually bridge a period removed because GDELT coverage
+        # was masked.  The cumulative value resumes on the next eligible
+        # OOS date, but no error comparison is claimed inside the gap.
+        values.loc[date_gaps] = np.nan
+        for current in cumulative.index[date_gaps]:
+            previous = cumulative.index[cumulative.index.get_loc(current) - 1]
+            gap = (pd.Timestamp(previous), pd.Timestamp(current))
+            if gap not in shaded_gaps:
+                axis.axvspan(previous, current, color="0.7", alpha=0.18,
+                             label="masked coverage gap" if not shaded_gaps else None)
+                shaded_gaps.add(gap)
+        axis.plot(values.index, values.values, label=f"{model}: {MODEL_LABELS[model]}")
+        plotted = True
+    if not plotted:
+        plt.close(fig)
+        return None
+    axis.axhline(0, color="black", linewidth=0.8)
+    axis.set_title(f"Cumulative OOS squared-error improvement versus {base_model}, {horizon}-day horizon")
+    axis.set_ylabel(f"{base_model} squared error − candidate squared error")
+    axis.legend(fontsize=8)
+    fig.autofmt_xdate()
+    fig.tight_layout()
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+    return path
+
+
 def write_plots(metrics: pd.DataFrame, predictions: pd.DataFrame, output_dir: str | Path) -> list[Path]:
     """Write metric bars with CIs and cumulative OOS error-difference plots."""
     try:
@@ -873,52 +1101,14 @@ def write_plots(metrics: pd.DataFrame, predictions: pd.DataFrame, output_dir: st
         return paths
     key = ["asset", "horizon", "date", "fold", "split"]
     cv_predictions = predictions.loc[predictions["split"] == "cv"]
+    plot_groups = (
+        ("B1", ("M1", "M2", "M3", "M4", "W1", "M6"), "cumulative_oos_error_difference_h{horizon}.png"),
+        ("W1", ("M5", "M7", "M8", "M9"), "cumulative_oos_error_difference_vs_W1_h{horizon}.png"),
+    )
     for horizon, frame in cv_predictions.groupby("horizon", sort=True):
-        baseline = frame.loc[frame["model"] == "B1", [*key, "actual_return", "pred_return"]].rename(
-            columns={"pred_return": "b1_prediction"}
-        )
-        fig, axis = plt.subplots(figsize=(10, 5.5))
-        plotted = False
-        shaded_gaps: set[tuple[pd.Timestamp, pd.Timestamp]] = set()
-        for model in ("M1", "M2", "M3", "M4"):
-            candidate = frame.loc[frame["model"] == model, [*key, "pred_return"]].rename(
-                columns={"pred_return": "candidate_prediction"}
-            )
-            paired = baseline.merge(candidate, on=key, how="inner")
-            if paired.empty:
-                continue
-            difference = (paired["actual_return"] - paired["b1_prediction"]) ** 2 - (
-                paired["actual_return"] - paired["candidate_prediction"]
-            ) ** 2
-            cumulative = pd.DataFrame({"date": paired["date"], "difference": difference}) \
-                .groupby("date")["difference"].mean().sort_index().cumsum()
-            # Walk-forward embargoes can naturally create about a week between
-            # OOS folds.  Only a longer interval is a coverage-gap break in
-            # this plot; the configured 2025 outage spans more than two weeks.
-            date_gaps = cumulative.index.to_series().diff().gt(pd.Timedelta(days=14))
-            values = cumulative.copy()
-            # Do not visually bridge a period removed because GDELT coverage
-            # was masked.  The cumulative value resumes on the next eligible
-            # OOS date, but no error comparison is claimed inside the gap.
-            values.loc[date_gaps] = np.nan
-            for current in cumulative.index[date_gaps]:
-                previous = cumulative.index[cumulative.index.get_loc(current) - 1]
-                gap = (pd.Timestamp(previous), pd.Timestamp(current))
-                if gap not in shaded_gaps:
-                    axis.axvspan(previous, current, color="0.7", alpha=0.18,
-                                label="masked coverage gap" if not shaded_gaps else None)
-                    shaded_gaps.add(gap)
-            axis.plot(values.index, values.values, label=model)
-            plotted = True
-        if plotted:
-            axis.axhline(0, color="black", linewidth=0.8)
-            axis.set_title(f"Cumulative OOS squared-error improvement versus B1, {horizon}-day horizon")
-            axis.set_ylabel("B1 squared error − candidate squared error")
-            axis.legend()
-            fig.autofmt_xdate()
-            fig.tight_layout()
-            path = output / f"cumulative_oos_error_difference_h{horizon}.png"
-            fig.savefig(path, dpi=160)
-            paths.append(path)
-        plt.close(fig)
+        for base_model, candidates, filename in plot_groups:
+            path = _cumulative_difference_plot(plt, frame, key, base_model, candidates, horizon,
+                                               output / filename.format(horizon=horizon))
+            if path is not None:
+                paths.append(path)
     return paths

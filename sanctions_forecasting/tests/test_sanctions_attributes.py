@@ -88,3 +88,65 @@ def test_eu_designation_counts_come_from_titles_when_missing():
     })
     out = ev.standardise_eu(raw)
     assert out["n_designated"].tolist() == [116, 7]
+
+
+def test_anticipated_rule_marks_eu_packages_and_coordinated_ofac_rounds():
+    events = _events()
+    events["date"] = pd.to_datetime(["2024-02-23", "2024-02-23", "2024-03-15"])
+    out = ev.add_attributes(events, overrides=pd.DataFrame(columns=["url"]))
+    # OFAC on the anniversary and next to an EU numbered package; EU 12th package.
+    assert out["anticipated"].tolist() == [1, 1, 0]
+
+    events["date"] = pd.to_datetime(["2024-06-10", "2024-06-11", "2024-06-11"])
+    out = ev.add_attributes(events, overrides=pd.DataFrame(columns=["url"]))
+    assert out.iloc[0]["anticipated"] == 1  # one day before the EU package
+    events["date"] = pd.to_datetime(["2024-06-05", "2024-06-11", "2024-06-11"])
+    out = ev.add_attributes(events, overrides=pd.DataFrame(columns=["url"]))
+    assert out.iloc[0]["anticipated"] == 0  # a surprise OFAC action
+
+    # The February 2022 actions answered the invasion itself: not scheduled.
+    events["date"] = pd.to_datetime(["2022-02-24", "2022-03-15", "2022-03-15"])
+    out = ev.add_attributes(events, overrides=pd.DataFrame(columns=["url"]))
+    assert out.iloc[0]["anticipated"] == 0
+
+    override = pd.DataFrame({"url": ["https://ofac.treasury.gov/recent-actions/20240101"], "anticipated": ["1"]})
+    out = ev.add_attributes(events, overrides=override)
+    assert out.iloc[0]["anticipated"] == 1  # hand override wins over the rule
+
+
+def test_scheduled_and_surprise_tightening_are_split_and_causal():
+    index = pd.bdate_range("2024-01-01", periods=30)
+    events = ev.add_attributes(_events(), overrides=pd.DataFrame(columns=["url"]))
+    events["event_id"] = ["a", "b", "c"]
+    events["event_day"] = [index[10], index[10], index[12]]
+    events["include"] = 1
+    events["anticipated"] = [0, 1, 0]
+    lmt = fm._event_features(index, events, "LMT")
+    # Only the EU package (anticipated) targets LMT.
+    assert lmt.loc[index[10], "ev_tightening_sched_5d"] == 1
+    assert lmt["ev_tightening_surprise_5d"].eq(0).all()
+    brent = fm._event_features(index, events, "BRENT")
+    assert brent.loc[index[10], "ev_tightening_surprise_5d"] == 1
+    assert brent["ev_tightening_sched_5d"].eq(0).all()
+    assert (brent.loc[: index[9], fm.SCHEDULE_COLS] == 0).all().all()
+    # Sched + surprise always add up to the existing tightening count.
+    total = brent["ev_tightening_sched_5d"] + brent["ev_tightening_surprise_5d"]
+    assert (total == brent["ev_tightening_5d"]).all()
+
+
+def test_news_primed_label_uses_only_pre_event_sanctions_news():
+    index = pd.bdate_range("2024-01-01", periods=120)
+    news = pd.Series(10.0, index=index)
+    news.iloc[::7] = 12.0  # some variation so the baseline has a spread
+    news.iloc[95:100] = 200.0  # heavy coverage in the five sessions before day 100
+    days = pd.Series([index[100], index[110]])
+    flags = fm.news_primed_flags(days, news)
+    assert flags.tolist() == [True, False]
+
+    # A spike on or after the event day must not prime it.
+    late = news.copy()
+    late.iloc[95:100] = news.iloc[90:95].to_numpy()
+    late.iloc[100:105] = 500.0
+    assert not fm.news_primed_flags(pd.Series([index[100]]), late).iloc[0]
+    # Missing news leaves the event unprimed instead of guessing.
+    assert not fm.news_primed_flags(days, None).any()

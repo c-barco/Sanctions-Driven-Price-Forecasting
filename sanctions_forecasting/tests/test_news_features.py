@@ -200,3 +200,27 @@ def test_prepared_parquet_file_is_discovered_and_loaded_without_a_real_engine(tm
 def test_prepared_parquet_missing_required_fields_fails_clearly():
     with pytest.raises(ValueError, match="Prepared GDELT input is missing required columns"):
         clean_prepared_gdelt_articles(_prepared_gdelt().drop(columns="ts_ny"))
+
+
+def test_war_topic_excludes_articles_also_flagged_as_sanctions_news():
+    """The war-news confound control must not count reporting on sanctions."""
+    raw = pd.DataFrame(
+        {
+            "GKGRECORDID": ["war-only", "war-and-sanctions", "sanctions-only"],
+            "DATE": [20220301150000, 20220301160000, 20220301170000],
+            "SourceCommonName": ["reuters.com"] * 3,
+            "DocumentIdentifier": [f"https://example.test/{i}" for i in range(3)],
+            "V2Themes": ["MILITARY,1", "MILITARY,1;SANCTIONS,2", "SANCTIONS,1"],
+            "V2Tone": ["-4,1,5,6,1,1,150", "-2,1,3,4,1,1,150", "1,2,1,3,1,1,150"],
+            "TranslationInfo": [pd.NA] * 3,
+        }
+    )
+    themes = ["SANCTIONS", "MILITARY", "ARMEDCONFLICT"]
+    articles = clean_gdelt_articles(raw, sources=["reuters.com"], themes=themes, close_hour=16)
+    daily = aggregate_daily_news(articles, themes=themes)
+    row = daily.loc[daily["date"] == pd.Timestamp("2022-03-01")].iloc[0]
+
+    assert row["news_conflict_count"] == 2
+    assert row["news_war_count"] == 1
+    assert row["news_war_tone"] == pytest.approx(-4.0)
+    assert row["news_sanctions_count"] == 2

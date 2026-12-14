@@ -34,7 +34,7 @@ GDELT_BASE_COLS = [
 ]
 TOPIC_NEWS_COLS = [
     column
-    for topic in ("defence", "conflict", "energy", "sanctions")
+    for topic in ("defence", "conflict", "energy", "sanctions", "war")
     for column in (f"news_{topic}_count", f"news_{topic}_tone")
 ]
 SECTOR_NEWS_COLS = ["news_sector_tone", "news_sector_count", "news_sector_share"]
@@ -56,6 +56,25 @@ INTENSITY_COLS = [
     "ev_severity_5d", "ev_severity_20d", "ev_major_20d", "ev_days_since_major",
     "ev_log_designated_5d", "ev_trade_measure_5d",
 ]
+# Confound separation (DL-016): targeted tightening split by whether markets
+# could see it coming.  ``sched``/``surprise`` use the rule-based
+# ``anticipated`` event attribute; ``primed``/``unprimed`` use a data-driven
+# label: sanctions-topic news volume in the five sessions before the event was
+# more than PRIMED_Z_THRESHOLD standard deviations above its prior 60-session
+# norm.  Both labels use only information dated before the event day.
+SCHEDULE_COLS = [
+    f"ev_tightening_{label}_{suffix}"
+    for label in ("sched", "surprise")
+    for suffix in ("5d", "5d_decay")
+]
+PRIMED_COLS = [
+    f"ev_tightening_{label}_{suffix}"
+    for label in ("primed", "unprimed")
+    for suffix in ("5d", "5d_decay")
+]
+PRIMED_PRE_WINDOW = 5
+PRIMED_BASELINE_WINDOW = 60
+PRIMED_Z_THRESHOLD = 1.0
 # These fields are deliberately excluded from ``SANCTION_COLS`` and from the
 # M2 model.  They mark all included sanctions-release weeks for conditional
 # reporting; an untagged release must not become an asset-specific predictor.
@@ -107,8 +126,44 @@ def _decayed_event_sum(values: pd.Series, window: int, half_life: float = 2.0) -
     )
 
 
-def _event_features(index: pd.DatetimeIndex, events: pd.DataFrame, asset: str) -> pd.DataFrame:
-    """Targeted, direction-separated sanctions features per asset trading day."""
+def _split_tightening_features(index: pd.DatetimeIndex, tight: pd.DataFrame, flag: pd.Series,
+                               labels: tuple[str, str]) -> pd.DataFrame:
+    """5-day count and decayed history of tightening events split by a 0/1 flag."""
+    out = pd.DataFrame(index=index)
+    for label, wanted in zip(labels, (True, False)):
+        subset = tight.loc[flag.eq(wanted)] if not tight.empty else tight
+        daily = (subset.groupby("event_day")["event_id"].count().reindex(index).fillna(0.0)
+                 if not subset.empty else pd.Series(0.0, index=index))
+        out[f"ev_tightening_{label}_5d"] = daily.rolling(5, min_periods=1).sum()
+        out[f"ev_tightening_{label}_5d_decay"] = _decayed_event_sum(daily, 5)
+    return out
+
+
+def news_primed_flags(event_days: pd.Series, sanctions_news: pd.Series | None) -> pd.Series:
+    """True when sanctions news was unusually heavy in the sessions *before* an event.
+
+    For an event on session ``t`` the pre-event mean covers ``t-5..t-1`` and
+    the baseline covers the preceding 60 sessions.  Nothing from ``t`` or later
+    is used.  A missing (masked) news window gives ``False``: the event is then
+    treated as unprimed rather than guessed.
+    """
+    if sanctions_news is None or sanctions_news.empty or event_days.empty:
+        return pd.Series(False, index=event_days.index)
+    volume = np.log1p(pd.to_numeric(sanctions_news, errors="coerce"))
+    pre = volume.shift(1).rolling(PRIMED_PRE_WINDOW, min_periods=PRIMED_PRE_WINDOW).mean()
+    base = volume.shift(1 + PRIMED_PRE_WINDOW).rolling(PRIMED_BASELINE_WINDOW, min_periods=20)
+    z = (pre - base.mean()) / base.std().replace(0, np.nan)
+    values = z.reindex(pd.to_datetime(event_days)).to_numpy()
+    return pd.Series(np.nan_to_num(values, nan=-np.inf) > PRIMED_Z_THRESHOLD, index=event_days.index)
+
+
+def _event_features(index: pd.DatetimeIndex, events: pd.DataFrame, asset: str,
+                    sanctions_news: pd.Series | None = None) -> pd.DataFrame:
+    """Targeted, direction-separated sanctions features per asset trading day.
+
+    ``sanctions_news`` is the asset's aligned daily sanctions-topic article
+    count; it is only used for the news-primed/unprimed split.
+    """
     included = events.copy()
     if "include" in included:
         include = included["include"]
@@ -150,8 +205,20 @@ def _event_features(index: pd.DatetimeIndex, events: pd.DataFrame, asset: str) -
     daily["ev_days_since_tightening"] = (positions - last_tightening.values)
     daily["ev_days_since_tightening"] = daily["ev_days_since_tightening"].fillna(30).clip(upper=30)
     daily = daily.join(_intensity_features(index, selected))
-    return daily.join(regime).reindex(columns=[*SANCTION_COLS, *INTENSITY_COLS, *REGIME_EVENT_COLS],
-                                      fill_value=0.0)
+    if selected.empty:
+        tight = selected
+    else:
+        tight = selected.loc[pd.to_numeric(selected["tightening"], errors="coerce").fillna(0).astype(int).eq(1)]
+    anticipated = pd.to_numeric(tight.get("anticipated", pd.Series(np.nan, index=tight.index)),
+                                errors="coerce").fillna(0).eq(1)
+    daily = daily.join(_split_tightening_features(index, tight, anticipated, ("sched", "surprise")))
+    primed = news_primed_flags(tight["event_day"], sanctions_news) if not tight.empty \
+        else pd.Series(False, index=tight.index)
+    daily = daily.join(_split_tightening_features(index, tight, primed, ("primed", "unprimed")))
+    return daily.join(regime).reindex(
+        columns=[*SANCTION_COLS, *INTENSITY_COLS, *SCHEDULE_COLS, *PRIMED_COLS, *REGIME_EVENT_COLS],
+        fill_value=0.0,
+    )
 
 
 def _intensity_features(index: pd.DatetimeIndex, selected: pd.DataFrame) -> pd.DataFrame:
@@ -371,9 +438,11 @@ def build_panel(prices: pd.DataFrame, aligned_events: pd.DataFrame, news: pd.Dat
             frame["fwd5"] = series.shift(-5) / series - 1
 
             events = aligned_events[aligned_events["asset"] == asset].dropna(subset=["event_day"])
-            frame = frame.join(_event_features(frame.index, events, asset))
+            aligned_news = _align_news_to_trading_days(frame.index, news, asset) if news is not None else None
+            sanctions_news = (aligned_news["news_sanctions_count"]
+                              if aligned_news is not None and "news_sanctions_count" in aligned_news else None)
+            frame = frame.join(_event_features(frame.index, events, asset, sanctions_news))
             if news is not None:
-                aligned_news = _align_news_to_trading_days(frame.index, news, asset)
                 columns = [*NEWS_COLS, *NEWS_COVERAGE_COLS] if has_gdelt_features else SENTIMENT_COLS
                 frame = frame.join(aligned_news[columns])
             frame["asset"], frame["asset_type"] = asset, asset_type
@@ -393,6 +462,12 @@ def feature_sets(panel: pd.DataFrame, lags: int | None = None) -> dict[str, list
     sets = {"price_only": price, "price+sanctions": price + sanctions}
     if intensity:
         sets["price+sanctions+intensity"] = price + sanctions + intensity
+    war = [column for column in ("news_war_count", "news_war_tone") if column in panel.columns]
+    if len(war) == 2:
+        # Quick single-split view of the war-news separation; the walk-forward
+        # W1/M5 comparison in evaluate.py is the one to report.
+        sets["price+war_news"] = price + war
+        sets["price+war_news+sanctions"] = price + war + sanctions
     if set(SENTIMENT_COLS).issubset(panel.columns):
         sets["price+sentiment"] = price + SENTIMENT_COLS
         sets["price+sentiment+sanctions"] = price + SENTIMENT_COLS + sanctions

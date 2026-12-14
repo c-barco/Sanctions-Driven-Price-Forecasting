@@ -208,12 +208,55 @@ separate `price+sanctions+intensity` ablation and a walk-forward M4 model
 **Rationale.** Event counts treat a five-person listing like an oil embargo.
 A transparent, rule-based severity score plus overrides keeps the judgement
 reviewable, and a separate ablation keeps earlier results comparable.
-`anticipated` is not inferred: it stays blank until entered by hand.
+`anticipated` was originally hand-entered only; DL-016 replaces that with a
+documented rule plus hand overrides.
 Sector tags are normalised to one vocabulary across OFAC and EU, and EU
 designation counts stated in Council titles fill blank `n_designated` values. See
 [events.py](sanctions_forecasting/src/events.py),
 [features_models.py](sanctions_forecasting/src/features_models.py) and
 [PIPELINE.md](sanctions_forecasting/PIPELINE.md).
+
+### DL-016 - Separate the sanctions effect from the war news that triggers it
+
+**Decision.** Run every sanctions comparison two ways and report both:
+without separation (M2 vs B1, M4 vs B1) and with war news held fixed (M5 vs
+W1, M8 vs W1). The primary result is the share of the sanctions gain that
+survives: `gain_with / gain_without` in `results/separation.csv`.
+
+**Implementation.**
+
+- *Clean war news.* A `war` GDELT topic counts ARMEDCONFLICT or MILITARY
+  articles that are **not** flagged SANCTIONS (`news.TOPIC_EXCLUDE_FLAGS`).
+  Without the exclusion, reporting on a sanctions package would count as war
+  news and the control would absorb the effect under test. W1 uses its lagged
+  tone, log volume and a 20-session volume shock, built fold-locally.
+- *Control (main test).* W1 = price + war news; M5 = W1 + sanctions; M8 = W1 +
+  sanctions + intensity.
+- *Residualization (cross-check).* M6 = price + sanctions, where each sanctions
+  column is replaced by its residual from an OLS on the war features, fitted on
+  each training window only and applied to the test window with the training
+  coefficients. In a linear model that already holds the war features this
+  would change almost nothing (Frisch-Waugh-Lovell), so M6 is compared with B1.
+- *Scheduled vs surprise.* `anticipated` is now a rule: EU numbered packages,
+  and OFAC actions on 22-26 February from 2023 or within one day of an EU
+  package, are scheduled; the rest are surprises. Hand overrides still win.
+  A data-driven label marks an event *news-primed* when sanctions-topic news
+  in the five sessions before it was more than one standard deviation above
+  its prior 60-session norm. M7 (rule) and M9 (news) split targeted
+  tightening into the two groups, replacing `ev_tightening_5d` and its decay.
+- *Tests against the right baseline.* `significance_tests` compares each model
+  with the model it extends (`MODEL_BASELINES`); all pairs are nested, so
+  Clark-West applies. Holm still adjusts across assets per model, horizon and
+  test.
+- *War regime.* Regime metrics add `high_war_news` vs `calm_war_news` days
+  (lagged war shock above the training window's top-third threshold).
+
+**Consequences.** All models share one sample, so rows without a full 20-session
+war shock history are dropped for every model. B1-M4 numbers can move slightly
+against runs before this change. M5 vs W1 is the pre-declared primary
+comparison; the others are supporting evidence. GDELT conflict themes are
+global, not Russia-Ukraine specific, and the prepared Parquet has no location
+field to narrow them.
 
 ## Constraints and decisions still to make
 

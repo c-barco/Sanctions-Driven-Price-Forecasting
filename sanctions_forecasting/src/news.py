@@ -54,6 +54,15 @@ TOPIC_THEME_GROUPS = {
         "is_wb_549_oil_and_gas_systems",
     ),
     "sanctions": ("is_sanctions",),
+    # ``war`` is the confound control for the sanctions models: conflict and
+    # military coverage *without* any article that is also flagged
+    # SANCTIONS.  Otherwise reporting on a sanctions package would count as
+    # war news and a war-news control would absorb the sanctions effect.
+    "war": ("is_armedconflict", "is_military"),
+}
+# Flags that remove an article from a topic even when an inclusion flag matches.
+TOPIC_EXCLUDE_FLAGS = {
+    "war": ("is_sanctions",),
 }
 
 RAW_GDELT_COLUMNS = {"DATE", "V2Tone", "V2Themes", "SourceCommonName", "DocumentIdentifier"}
@@ -383,6 +392,9 @@ def _aggregate_daily_for_date(articles: pd.DataFrame, date_column: str, themes: 
             daily[f"news_{topic}_tone"] = 0.0
             continue
         topic_mask = data[available_flags].any(axis=1)
+        excluded = [flag for flag in TOPIC_EXCLUDE_FLAGS.get(topic, ()) if flag in data]
+        if excluded:
+            topic_mask &= ~data[excluded].fillna(False).astype(bool).any(axis=1)
         topic_count = topic_mask.groupby(data["available_date"]).sum().reindex(daily.index, fill_value=0)
         topic_tone = data.loc[topic_mask].groupby("available_date")["tone"].mean().reindex(daily.index)
         daily[f"news_{topic}_count"] = topic_count.astype(int)

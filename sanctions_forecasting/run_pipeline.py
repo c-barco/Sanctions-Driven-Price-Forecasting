@@ -168,6 +168,9 @@ def main() -> None:
         events = pd.read_csv(saved, parse_dates=["date"])
         for column in ev.FLAG_COLUMNS + ["tightening", "easing"]:
             events[column] = events[column].astype(bool)
+        # Saved calendars written before the scheduled/surprise rule existed
+        # have a blank ``anticipated`` column; fill only the blanks.
+        events["anticipated"] = ev.label_anticipated(events)
     else:
         events = ev.build_events(start, end, deep=args.deep, skip_ofac=args.skip_ofac,
                                  refresh=args.refresh_web)
